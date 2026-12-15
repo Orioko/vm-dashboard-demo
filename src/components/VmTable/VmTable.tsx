@@ -1,0 +1,268 @@
+import {
+  type ColumnDef,
+  getCoreRowModel,
+  getSortedRowModel,
+  type OnChangeFn,
+  type SortingState,
+  useReactTable,
+} from '@tanstack/react-table';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { type KeyboardEvent, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
+
+import { copyToClipboard } from '../../clipboard';
+import { useLatest } from '../../hooks/useLatest';
+import type { HistoryMode } from '../../hooks/useViewState';
+import { useVmList } from '../../hooks/useVmList';
+import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { runVmAction } from '../../store/tasksSlice';
+import type { Vm, VmAction } from '../../types';
+import { SORTABLE_COLUMNS, type SortableColumn, type ViewState } from '../../viewState';
+import { ContextMenu, type MenuItem } from '../ContextMenu';
+import { GridFooter } from './GridFooter';
+import { getGridCommand, getPageSize } from './gridNavigation';
+import { GridHeader } from './GridHeader';
+import { useGridFocus } from './useGridFocus';
+import { useRowSelection } from './useRowSelection';
+import { MAX_VMS_PER_ACTION } from './vmActions';
+import { filterVms, matchesScope, scopeTitle } from './vmFilters';
+import { buildVmMenuItems } from './vmMenuItems';
+import { VmRow } from './VmRow';
+import { VmToolbar } from './VmToolbar';
+
+const ROW_HEIGHT = 32;
+const HEADER_HEIGHT = 32;
+const METRIC_SORT_REFRESH_MS = 1000;
+const METRIC_COLUMNS = new Set<string>(['cpuUsage', 'memoryUsage']);
+
+const columns: (ColumnDef<Vm> & { id: SortableColumn })[] = [
+  { id: 'name', accessorKey: 'name', header: 'Name' },
+  { id: 'status', accessorKey: 'status', header: 'State' },
+  { id: 'host', accessorKey: 'host', header: 'Node' },
+  { id: 'ipAddress', accessorKey: 'ipAddress', header: 'IP address' },
+  { id: 'os', accessorKey: 'os', header: 'Guest OS' },
+  { id: 'cpuUsage', accessorKey: 'cpuUsage', header: 'CPU' },
+  { id: 'memoryUsage', accessorKey: 'memoryUsage', header: 'Memory' },
+];
+
+const isSortable = (id: string): id is SortableColumn => (SORTABLE_COLUMNS as readonly string[]).includes(id);
+
+function getEmptyMessage(loadStatus: string, loadError: string | null, inventoryLoaded: boolean) {
+  if (loadStatus === 'failed') return `Could not load the inventory: ${loadError}`;
+  if (!inventoryLoaded) return 'Loading inventory…';
+  return 'No virtual machines match the current filters.';
+}
+
+interface MenuState {
+  x: number;
+  y: number;
+  items: MenuItem[];
+}
+
+interface VmTableProps {
+  view: ViewState;
+  onViewChange: (patch: Partial<ViewState>, mode?: HistoryMode) => void;
+}
+
+export function VmTable({ view, onViewChange }: VmTableProps) {
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const requestedVmIds = useAppSelector((state) => state.tasks.requestedVmIds);
+  const loadStatus = useAppSelector((state) => state.vms.loadStatus);
+  const loadError = useAppSelector((state) => state.vms.error);
+
+  const { scope, stateFilter } = view;
+  const deferredQuery = useDeferredValue(view.query);
+  const { rowSelection, setRowSelection, toggle, selectOnly, replace, add, clear } = useRowSelection();
+  const [menu, setMenu] = useState<MenuState | null>(null);
+
+  const sorting = useMemo<SortingState>(() => [{ id: view.sort.id, desc: view.sort.desc }], [view.sort]);
+  const liveOrder = METRIC_COLUMNS.has(view.sort.id);
+  const vms = useVmList(liveOrder ? METRIC_SORT_REFRESH_MS : null);
+  const scoped = useMemo(() => vms.filter((vm) => matchesScope(vm, scope)), [vms, scope]);
+  const filtered = useMemo(() => filterVms(scoped, deferredQuery, stateFilter), [scoped, deferredQuery, stateFilter]);
+
+  const onSortingChange: OnChangeFn<SortingState> = (updater) => {
+    const [first] = typeof updater === 'function' ? updater(sorting) : updater;
+    if (first && isSortable(first.id)) onViewChange({ sort: { id: first.id, desc: first.desc } });
+  };
+
+  const table = useReactTable({
+    data: filtered,
+    columns,
+    state: { sorting, rowSelection },
+    onSortingChange,
+    onRowSelectionChange: setRowSelection,
+    getRowId: (vm) => vm.id,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    enableSortingRemoval: false,
+  });
+
+  const rows = table.getRowModel().rows;
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => gridRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 12,
+    scrollMargin: HEADER_HEIGHT,
+    scrollPaddingStart: HEADER_HEIGHT,
+    getItemKey: (index) => rows[index].id,
+  });
+
+  const { focusableIndex, setActiveIndex, focusRow, restoreFocus } = useGridFocus(gridRef, rows.length, (index) =>
+    virtualizer.scrollToIndex(index),
+  );
+
+  const selectedIds = useMemo(
+    () => rows.filter((row) => rowSelection[row.id]).map((row) => row.id),
+    [rows, rowSelection],
+  );
+  const allVisibleSelected = rows.length > 0 && selectedIds.length === rows.length;
+
+  const runAction = useCallback(
+    (vmIds: string[], action: VmAction) => dispatch(runVmAction({ vmIds, action })),
+    [dispatch],
+  );
+
+  const menuContext = useLatest({ selectedIds, requestedVmIds, scope });
+
+  const openMenu = useCallback(
+    (id: string, x: number, y: number) => {
+      const { selectedIds: selected, requestedVmIds: requested, scope: currentScope } = menuContext.current;
+      const targetIds = selected.includes(id) ? selected : [id];
+      if (!selected.includes(id)) selectOnly(id);
+
+      const entities = store.getState().vms.entities;
+      const items = buildVmMenuItems({
+        targets: targetIds.map((targetId) => entities[targetId]).filter(Boolean),
+        requestedVmIds: requested,
+        canShowNode: currentScope.kind !== 'node',
+        onAction: (action) => runAction(targetIds, action),
+        onCopy: copyToClipboard,
+        onShowNode: (vm) => onViewChange({ scope: { kind: 'node', cluster: vm.cluster, name: vm.host } }, 'push'),
+      });
+
+      setMenu({ x, y, items });
+    },
+    [menuContext, onViewChange, runAction, selectOnly, store],
+  );
+
+  const closeMenu = useCallback(
+    ({ restoreFocus: shouldRestoreFocus }: { restoreFocus: boolean }) => {
+      setMenu(null);
+      if (shouldRestoreFocus) restoreFocus();
+    },
+    [restoreFocus],
+  );
+
+  const onGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.getAttribute('role') !== 'row' || rows.length === 0) return;
+
+    const pageSize = getPageSize(gridRef.current?.clientHeight ?? 0, HEADER_HEIGHT, ROW_HEIGHT);
+    const command = getGridCommand(event, focusableIndex, rows.length, pageSize);
+    if (!command) return;
+    if (command.kind !== 'clear-selection') event.preventDefault();
+
+    const currentId = rows[focusableIndex].id;
+
+    switch (command.kind) {
+      case 'move':
+        if (command.extendSelection) add([currentId, rows[command.index].id]);
+        focusRow(command.index);
+        return;
+      case 'toggle':
+        toggle(currentId);
+        return;
+      case 'select-only':
+        selectOnly(currentId);
+        return;
+      case 'select-all':
+        replace(rows.map((row) => row.id));
+        return;
+      case 'clear-selection':
+        clear();
+        return;
+      case 'open-menu': {
+        const rect = target.getBoundingClientRect();
+        openMenu(currentId, rect.left + 48, rect.bottom);
+      }
+    }
+  };
+
+  return (
+    <section className="vm-table" aria-labelledby="vm-table-title">
+      <div className="content__header">
+        <h1 id="vm-table-title" className="content__title">
+          {scopeTitle(scope)}
+        </h1>
+        <span className="content__subtitle">Virtual machines</span>
+      </div>
+
+      <VmToolbar
+        actionsDisabled={selectedIds.length === 0 || selectedIds.length > MAX_VMS_PER_ACTION}
+        stateFilter={stateFilter}
+        query={view.query}
+        onAction={(action) => runAction(selectedIds, action)}
+        onStateFilterChange={(value) => onViewChange({ stateFilter: value })}
+        onQueryChange={(query) => onViewChange({ query })}
+      />
+
+      <div
+        ref={gridRef}
+        className="grid"
+        role="grid"
+        aria-labelledby="vm-table-title"
+        aria-rowcount={rows.length + 1}
+        aria-multiselectable
+        onKeyDown={onGridKeyDown}
+        onScroll={menu ? () => closeMenu({ restoreFocus: false }) : undefined}
+      >
+        <GridHeader
+          headers={table.getHeaderGroups()[0].headers}
+          height={HEADER_HEIGHT}
+          allSelected={allVisibleSelected}
+          someSelected={selectedIds.length > 0}
+          onToggleAll={() => (allVisibleSelected ? clear() : replace(rows.map((row) => row.id)))}
+        />
+
+        <div role="rowgroup" className="grid__body" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((item) => {
+            const id = rows[item.index].id;
+            return (
+              <VmRow
+                key={id}
+                id={id}
+                index={item.index}
+                offset={item.start - HEADER_HEIGHT}
+                selected={rowSelection[id] === true}
+                requested={requestedVmIds[id] === true}
+                focusable={item.index === focusableIndex}
+                onToggle={toggle}
+                onSelectOnly={selectOnly}
+                onFocusRow={setActiveIndex}
+                onOpenMenu={openMenu}
+              />
+            );
+          })}
+        </div>
+
+        {rows.length === 0 && <p className="grid__empty">{getEmptyMessage(loadStatus, loadError, vms.length > 0)}</p>}
+      </div>
+
+      <GridFooter
+        selectedCount={selectedIds.length}
+        shownCount={rows.length}
+        totalCount={scoped.length}
+        liveOrder={liveOrder}
+        onClearSelection={clear}
+      />
+
+      {menu && (
+        <ContextMenu label="Virtual machine actions" x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} />
+      )}
+    </section>
+  );
+}

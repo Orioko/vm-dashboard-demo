@@ -1,9 +1,9 @@
 import { memo, useEffect } from 'react';
 
-import { metrics } from '../metrics';
-import { useAppSelector } from '../store';
-import { UsageBar } from './UsageBar';
-import { VmState } from './VmState';
+import { metrics } from '../../metrics';
+import { useAppSelector } from '../../store';
+import { UsageBar } from '../UsageBar';
+import { VmState } from '../VmState';
 
 interface VmRowProps {
   id: string;

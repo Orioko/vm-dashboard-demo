@@ -4,9 +4,10 @@ import { AppAlerts } from './components/AppAlerts';
 import { InventoryTree } from './components/InventoryTree';
 import { StatusBar } from './components/StatusBar';
 import { TasksPanel } from './components/TasksPanel';
-import { VmTable } from './components/VmTable';
+import { VmTable } from './components/VmTable/VmTable';
 import { useViewState } from './hooks/useViewState';
 import { useRealtime } from './realtime/useRealtime';
+import { scopeToParam } from './viewState';
 
 export function App() {
   const [batching, setBatching] = useState(true);
@@ -31,7 +32,7 @@ export function App() {
       <div className="workspace">
         <InventoryTree scope={view.scope} onScopeChange={(scope) => updateView({ scope }, 'push')} />
         <main className="content">
-          <VmTable view={view} onViewChange={updateView} />
+          <VmTable key={scopeToParam(view.scope) ?? 'all'} view={view} onViewChange={updateView} />
         </main>
       </div>
 
