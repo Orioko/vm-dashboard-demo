@@ -3,10 +3,15 @@ import type { InventoryScope, VmStatus } from './types';
 export const SORTABLE_COLUMNS = ['name', 'status', 'host', 'ipAddress', 'os', 'cpuUsage', 'memoryUsage'] as const;
 export type SortableColumn = (typeof SORTABLE_COLUMNS)[number];
 
-export const STATE_FILTERS = ['all', 'running', 'stopped', 'paused', 'error'] as const satisfies readonly (
-  | 'all'
-  | VmStatus
-)[];
+type StateFilterValue = 'all' | VmStatus;
+
+export const STATE_FILTERS = [
+  'all',
+  'running',
+  'stopped',
+  'paused',
+  'error',
+] as const satisfies readonly StateFilterValue[];
 export type StateFilter = (typeof STATE_FILTERS)[number];
 
 export interface ViewState {

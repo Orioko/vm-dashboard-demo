@@ -199,7 +199,10 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
 
   const selectOnly = useCallback((id: string) => setRowSelection({ [id]: true }), []);
 
-  const selectedIds = useMemo(() => rows.filter((row) => rowSelection[row.id]).map((row) => row.id), [rows, rowSelection]);
+  const selectedIds = useMemo(
+    () => rows.filter((row) => rowSelection[row.id]).map((row) => row.id),
+    [rows, rowSelection],
+  );
   const allVisibleSelected = rows.length > 0 && selectedIds.length === rows.length;
   const tooManySelected = selectedIds.length > MAX_VMS_PER_ACTION;
 

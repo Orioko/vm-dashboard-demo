@@ -11,8 +11,7 @@ export const store = configureStore({
     tasks: tasksReducer,
     connection: connectionReducer,
   },
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware({ serializableCheck: false, immutableCheck: false }),
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware({ serializableCheck: false, immutableCheck: false }),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

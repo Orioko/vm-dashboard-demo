@@ -29,7 +29,10 @@ export function getEventKey(event: RealtimeEvent) {
 
 export function mergeEvents(previous: RealtimeEvent, next: RealtimeEvent): RealtimeEvent {
   if (previous.type === 'vm.updated' && next.type === 'vm.updated') {
-    return { ...next, payload: { id: next.payload.id, changes: { ...previous.payload.changes, ...next.payload.changes } } };
+    return {
+      ...next,
+      payload: { id: next.payload.id, changes: { ...previous.payload.changes, ...next.payload.changes } },
+    };
   }
   return next;
 }

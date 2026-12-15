@@ -23,8 +23,9 @@ export function ContextMenu({ label, x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
 
-  const enabledItems = () =>
-    [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+  const enabledItems = () => [
+    ...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []),
+  ];
 
   useLayoutEffect(() => {
     const menu = menuRef.current;

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 import { metrics } from '../metrics';
 import { useAppDispatch } from '../store';
@@ -19,8 +19,7 @@ function getSocketUrl() {
 
 export function useRealtime({ batching }: { batching: boolean }) {
   const dispatch = useAppDispatch();
-  const batchingRef = useRef(batching);
-  batchingRef.current = batching;
+  const isBatching = useEffectEvent(() => batching);
 
   useEffect(() => {
     const sequence = createSequenceTracker();
@@ -45,7 +44,7 @@ export function useRealtime({ batching }: { batching: boolean }) {
 
         metrics.eventsReceived += 1;
 
-        if (batchingRef.current) {
+        if (isBatching()) {
           buffer.push(data);
         } else {
           buffer.flush();

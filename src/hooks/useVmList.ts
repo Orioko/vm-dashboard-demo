@@ -20,5 +20,7 @@ export function useVmList(refreshMs: number | null = null) {
   const structureVersion = useAppSelector((state) => state.vms.structureVersion);
   const tick = useTick(refreshMs);
 
+  // The list is rebuilt only when the inventory structure changes or the metric sort ticks, not on every metric update.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => selectAllVms(store.getState()), [store, structureVersion, tick]);
 }
