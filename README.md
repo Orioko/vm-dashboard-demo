@@ -1,8 +1,12 @@
 # VM Dashboard Demo
 
+[![CI](https://github.com/Orioko/vm-dashboard-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/Orioko/vm-dashboard-demo/actions/workflows/ci.yml)
+
 A real-time admin UI for **10,000 virtual machines** that stays fast while hundreds of updates per second arrive over a WebSocket.
 
-It is a companion project for an article about building management interfaces for virtualization and VDI platforms: the kind of UI where the data changes on its own, operations take minutes, and showing a stale "Running" can make an administrator take the wrong decision.
+It models the management consoles of virtualization and VDI platforms: the data changes on its own, operations take minutes, and a stale "Running" can lead an administrator to the wrong decision.
+
+**[Open the live demo →](https://orioko.github.io/vm-dashboard-demo/)** The page is static: the same mock backend runs in a Web Worker, so everything below, including the simulated failures, works without a server.
 
 ![Selecting virtual machines on a node and powering them on, with live task progress](docs/demo.gif)
 
@@ -15,13 +19,14 @@ It is a companion project for an article about building management interfaces fo
 | Hundreds of events per second → hundreds of renders | Buffer events and flush on the next frame or after 100 ms, whichever comes first (frames are throttled in covered windows); coalesce updates of the same VM | [`eventBuffer.ts`](src/realtime/eventBuffer.ts), [`events.ts`](src/realtime/events.ts) |
 | Events lost between "load the list" and "subscribe" | Subscribe first, load the snapshot on every (re)connect, replay buffered events newer than the snapshot by sequence number | [`vmsSlice.ts`](src/store/vmsSlice.ts), [`useRealtime.ts`](src/realtime/useRealtime.ts) |
 | Events lost on a live connection | Every event carries a `seq`; a jump means something was lost, and the client reloads the snapshot | [`sequence.ts`](src/realtime/sequence.ts), [`resync.ts`](src/store/resync.ts) |
-| A table with 10,000 live rows re-rendering on every update | Each row subscribes to its own VM by id. The list the table sorts is rebuilt only when order-relevant fields change (state, a new snapshot), or once per second when sorting by a live metric | [`useVmList.ts`](src/hooks/useVmList.ts), [`VmRow.tsx`](src/components/VmRow.tsx), [`vmsSlice.ts`](src/store/vmsSlice.ts) |
-| Rendering 10,000 rows | Headless TanStack Table for sorting, TanStack Virtual for windowing, sticky header via `scrollMargin` | [`VmTable.tsx`](src/components/VmTable.tsx) |
-| Bulk actions on things the user cannot see | Actions apply only to selected rows that are visible; changing the inventory scope clears the selection | [`VmTable.tsx`](src/components/VmTable.tsx) |
+| A table with 10,000 live rows re-rendering on every update | Each row subscribes to its own VM by id. The list the table sorts is rebuilt only when order-relevant fields change (state, a new snapshot), or once per second when sorting by a live metric | [`useVmList.ts`](src/hooks/useVmList.ts), [`VmRow.tsx`](src/components/VmTable/VmRow.tsx), [`vmsSlice.ts`](src/store/vmsSlice.ts) |
+| Rendering 10,000 rows | Headless TanStack Table for sorting, TanStack Virtual for windowing, sticky header via `scrollMargin` | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx) |
+| Bulk actions on things the user cannot see | Actions apply only to selected rows that are visible; changing the inventory scope clears the selection; menu items are enabled only for states that allow the action | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx), [`vmMenuItems.ts`](src/components/VmTable/vmMenuItems.ts) |
 | Long-running operations | Operations are tasks with progress; the UI shows "Queued…" and transitional states instead of optimistic results. A task event that arrives before the HTTP response is never overwritten by it | [`tasksSlice.ts`](src/store/tasksSlice.ts), [`TasksPanel.tsx`](src/components/TasksPanel.tsx) |
 | Sharing what you see | Scope, sorting, state filter and search live in the URL; inventory navigation adds history entries, so Back works | [`viewState.ts`](src/viewState.ts), [`useViewState.ts`](src/hooks/useViewState.ts) |
-| Keyboard and context menus | Roving focus over rows: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Shift+F10 or the Menu key for the context menu | [`VmTable.tsx`](src/components/VmTable.tsx), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
-| Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races | `*.test.ts` |
+| Keyboard and context menus | Roving focus over rows: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Shift+F10 or the Menu key for the context menu. Key handling is a pure function from a key press to a command | [`gridNavigation.ts`](src/components/VmTable/gridNavigation.ts), [`useGridFocus.ts`](src/components/VmTable/useGridFocus.ts), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
+| A demo that needs a backend | The mock API knows nothing about HTTP or sockets. A Node adapter serves it over `http` and `ws`; a Web Worker adapter serves the same code to the static build through `fetch`- and `WebSocket`-shaped objects, so the app has no demo branches | [`mockApi.js`](server/mockApi.js), [`transport.ts`](src/api/transport.ts), [`workerTransport.ts`](src/demo/workerTransport.ts) |
+| Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races; unit tests for keyboard commands, filters and menu rules | `*.test.ts` |
 
 The status bar at the bottom shows events, store updates and row renders per second. Toggle **Batch events per frame** to compare: without batching every event becomes a store update; with it there is at most one per frame, however many events arrive. Thanks to per-row subscriptions the page stays responsive either way.
 
@@ -37,7 +42,7 @@ The layout follows the conventions of virtualization management consoles, so it 
 
 ## Run it
 
-Requires Node.js 20+.
+Requires Node.js 22.13+ or 24+ (see `.nvmrc`).
 
 ```bash
 npm install
@@ -55,12 +60,18 @@ The mock server can be tuned with environment variables:
 | `SNAPSHOT_DELAY_MS` | `300` | Artificial latency of `GET /api/vms`, to make the snapshot/stream race visible |
 | `API_PORT` | `4000` | Port of the mock API |
 
-Other scripts: `npm test`, `npm run typecheck`, `npm run build`.
+To run without the Node server, with the backend in a Web Worker as in the live demo:
+
+```bash
+npm run dev:demo
+```
+
+Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run build:demo`.
 
 ## Architecture
 
 ```
-mock server (Node + ws)
+mock API (server/mockApi.js), served by Node (http + ws) or by a Web Worker in the demo build
   ├─ GET  /api/vms            snapshot { items, seq }
   ├─ GET  /api/tasks          active and recent tasks
   ├─ POST /api/actions        { action, vmIds } → tasks
@@ -78,7 +89,7 @@ Every server event carries a monotonically increasing `seq`. The snapshot report
 
 ## Stack
 
-React 18, TypeScript, Redux Toolkit, TanStack Table, TanStack Virtual, Vite, Vitest, mock-socket, ws.
+React 19, TypeScript, Redux Toolkit, TanStack Table, TanStack Virtual, Vite, Vitest, mock-socket, ws, ESLint, Prettier.
 
 ## License
 
