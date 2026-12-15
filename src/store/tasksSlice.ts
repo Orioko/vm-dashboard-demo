@@ -1,5 +1,6 @@
 import { createAsyncThunk, createEntityAdapter, createSlice } from '@reduxjs/toolkit';
 
+import { transport } from '../api/transport';
 import { eventsReceived } from '../realtime/events';
 import type { Task, VmAction } from '../types';
 import type { RootState } from './index';
@@ -25,7 +26,7 @@ interface ActionResponse {
 export const runVmAction = createAsyncThunk(
   'tasks/runVmAction',
   async ({ vmIds, action }: { vmIds: string[]; action: VmAction }) => {
-    const response = await fetch('/api/actions', {
+    const response = await transport.fetch('/api/actions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ vmIds, action }),
@@ -37,7 +38,7 @@ export const runVmAction = createAsyncThunk(
 );
 
 export const fetchTasks = createAsyncThunk('tasks/fetch', async () => {
-  const response = await fetch('/api/tasks');
+  const response = await transport.fetch('/api/tasks');
   if (!response.ok) throw new Error(`Tasks request failed: HTTP ${response.status}`);
   return ((await response.json()) as { items: Task[] }).items;
 });

@@ -3,8 +3,10 @@ import { defineConfig } from 'vitest/config';
 
 const API_PORT = Number(process.env.API_PORT ?? 4000);
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === 'demo' ? '/vm-dashboard-demo/' : '/',
   plugins: [react()],
+  worker: { format: 'es' },
   server: {
     port: 5173,
     proxy: {
@@ -15,4 +17,4 @@ export default defineConfig({
   test: {
     environment: 'node',
   },
-});
+}));

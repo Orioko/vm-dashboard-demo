@@ -1,5 +1,17 @@
 export type ConnectionStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed';
 
+export interface SocketLike {
+  readonly readyState: number;
+  onopen: ((event: Event) => void) | null;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onclose: ((event: CloseEvent) => void) | null;
+  onerror: ((event: Event) => void) | null;
+  send: (data: string) => void;
+  close: (code?: number, reason?: string) => void;
+}
+
+export type SocketConstructor = new (url: string) => SocketLike;
+
 export interface SocketClientOptions {
   url: string;
   onMessage: (data: unknown) => void;
@@ -10,7 +22,7 @@ export interface SocketClientOptions {
   baseDelayMs?: number;
   maxDelayMs?: number;
   random?: () => number;
-  WebSocketImpl?: typeof WebSocket;
+  WebSocketImpl?: SocketConstructor;
 }
 
 export interface SocketClient {
@@ -41,7 +53,7 @@ export function createSocketClient({
   random = Math.random,
   WebSocketImpl = WebSocket,
 }: SocketClientOptions): SocketClient {
-  let socket: WebSocket | null = null;
+  let socket: SocketLike | null = null;
   let attempt = 0;
   let hasBeenOpen = false;
   let stopped = true;
@@ -49,7 +61,7 @@ export function createSocketClient({
   let pongTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const detach = (target: WebSocket) => {
+  const detach = (target: SocketLike) => {
     target.onopen = null;
     target.onmessage = null;
     target.onclose = null;
@@ -67,7 +79,7 @@ export function createSocketClient({
     reconnectTimer = setTimeout(open, getReconnectDelay(attempt++, baseDelayMs, maxDelayMs, random));
   };
 
-  const dropUnresponsive = (target: WebSocket) => {
+  const dropUnresponsive = (target: SocketLike) => {
     stopHeartbeat();
     detach(target);
     target.close(HEARTBEAT_TIMEOUT_CODE, 'heartbeat timeout');

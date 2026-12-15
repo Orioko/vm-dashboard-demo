@@ -14,7 +14,7 @@ function setup(overrides: Partial<SocketClientOptions> = {}) {
 
   const client = createSocketClient({
     url: URL,
-    WebSocketImpl: MockWebSocket as unknown as typeof WebSocket,
+    WebSocketImpl: MockWebSocket,
     onMessage: (data) => messages.push(data),
     onStatusChange: (status) => statuses.push(status),
     onOpen: ({ isReconnect }) => opens.push(isReconnect),

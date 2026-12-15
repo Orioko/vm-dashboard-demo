@@ -3,6 +3,7 @@ import './StatusBar.css';
 import { useEffect, useState } from 'react';
 
 import { metrics, type Metrics } from '../metrics';
+import { transport } from '../api/transport';
 import { useAppSelector } from '../store';
 
 const CONNECTION_LABELS = {
@@ -46,7 +47,7 @@ export function StatusBar({ batching, onBatchingChange }: StatusBarProps) {
   const gapResyncs = useAppSelector((state) => state.connection.gapResyncs);
 
   const simulate = (failure: 'drop-connections' | 'stall-connections' | 'drop-events') => {
-    fetch(`/api/debug/${failure}`, { method: 'POST' }).catch(() => undefined);
+    transport.fetch(`/api/debug/${failure}`, { method: 'POST' }).catch(() => undefined);
   };
 
   return (

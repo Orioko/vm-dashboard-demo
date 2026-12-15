@@ -10,9 +10,12 @@
   },
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm:server\" \"npm:web\"",
+    "dev:demo": "vite --mode demo",
     "server": "node server/index.js",
     "web": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
+    "preview:demo": "vite preview --mode demo",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

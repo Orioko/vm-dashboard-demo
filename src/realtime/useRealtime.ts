@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
 
+import { transport } from '../api/transport';
 import { metrics } from '../metrics';
 import { useAppDispatch } from '../store';
 import { connectionStatusChanged } from '../store/connectionSlice';
@@ -11,11 +12,6 @@ import { createSocketClient } from './socketClient';
 
 const PING_INTERVAL_MS = 5_000;
 const PONG_TIMEOUT_MS = 3_000;
-
-function getSocketUrl() {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${protocol}://${window.location.host}/ws`;
-}
 
 export function useRealtime({ batching }: { batching: boolean }) {
   const dispatch = useAppDispatch();
@@ -32,7 +28,8 @@ export function useRealtime({ batching }: { batching: boolean }) {
     const buffer = createEventBuffer<RealtimeEvent>({ onFlush: apply, getKey: getEventKey, merge: mergeEvents });
 
     const client = createSocketClient({
-      url: getSocketUrl(),
+      url: transport.socketUrl(),
+      WebSocketImpl: transport.WebSocket,
       pingIntervalMs: PING_INTERVAL_MS,
       pongTimeoutMs: PONG_TIMEOUT_MS,
       onMessage: (data) => {
