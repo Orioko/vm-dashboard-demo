@@ -1,0 +1,39 @@
+.app-alert {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 16px;
+  border-bottom: 1px solid;
+}
+
+.app-alert--warning {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--text);
+}
+
+.app-alert--warning svg {
+  color: var(--warn);
+}
+
+.app-alert--danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--text);
+}
+
+.app-alert--danger svg {
+  color: var(--danger);
+}
+
+.app-alert__close {
+  margin-left: auto;
+  padding: 0 6px;
+  font-size: 18px;
+  line-height: 1;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}

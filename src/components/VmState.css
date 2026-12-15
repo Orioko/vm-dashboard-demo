@@ -1,0 +1,29 @@
+.vm-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vm-state svg {
+  flex: none;
+}
+
+.vm-state--running svg {
+  color: var(--ok);
+}
+
+.vm-state--stopped {
+  color: var(--text-muted);
+}
+
+.vm-state--paused svg {
+  color: var(--warn);
+}
+
+.vm-state--error {
+  color: var(--danger);
+}
+
+.vm-state--busy {
+  color: var(--busy);
+}

@@ -1,3 +1,5 @@
+import './TasksPanel.css';
+
 import { useState } from 'react';
 
 import { useAppSelector } from '../store';

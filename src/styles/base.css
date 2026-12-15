@@ -1,0 +1,128 @@
+:root {
+  --bg: #fafafa;
+  --panel: #ffffff;
+  --panel-alt: #f4f4f4;
+  --border: #dcdcdc;
+  --border-strong: #c4c4c4;
+  --text: #313131;
+  --text-muted: #6a6a6a;
+  --accent: #0b6ea8;
+  --accent-hover: #e6f0f6;
+  --row-hover: #f1f5f8;
+  --row-selected: #d8e6ef;
+  --masthead: #25313b;
+  --masthead-text: #f2f4f5;
+  --masthead-accent: #79bce3;
+  --ok: #2f7d1d;
+  --idle: #737373;
+  --warn: #a35e00;
+  --warn-bg: #fdf4d8;
+  --warn-border: #e2b84c;
+  --danger: #c0281b;
+  --danger-bg: #fbe5e2;
+  --danger-border: #e3958c;
+  --busy: #0b6ea8;
+  --meter: #4f8bb5;
+  --meter-high: #c0281b;
+  --track: #e2e2e2;
+  --icon-contrast: #ffffff;
+
+  --grid-columns: 36px minmax(150px, 1.2fr) 140px 84px 116px minmax(170px, 1fr) 130px 200px;
+  --grid-min-width: 1020px;
+
+  color-scheme: light;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161b20;
+    --panel: #1c2228;
+    --panel-alt: #222a31;
+    --border: #313b45;
+    --border-strong: #3f4b56;
+    --text: #dfe3e7;
+    --text-muted: #98a3ad;
+    --accent: #5fb0e0;
+    --accent-hover: #24323d;
+    --row-hover: #222c35;
+    --row-selected: #213a4b;
+    --masthead: #0f1418;
+    --masthead-text: #e6e9ec;
+    --ok: #6cc04a;
+    --idle: #9aa3ab;
+    --warn: #f0b03c;
+    --warn-bg: #3a2f12;
+    --warn-border: #7a5d1c;
+    --danger: #f2705f;
+    --danger-bg: #3d1d1a;
+    --danger-border: #7d3129;
+    --busy: #5fb0e0;
+    --meter: #5f9fcc;
+    --meter-high: #f2705f;
+    --track: #33404b;
+    --icon-contrast: #1c2228;
+
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+.chevron {
+  transition: transform 0.12s ease-out;
+}
+
+.chevron--open {
+  transform: rotate(90deg);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 3s;
+  }
+
+  .chevron {
+    transition: none;
+  }
+}

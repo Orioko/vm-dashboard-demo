@@ -1,3 +1,5 @@
+import './InventoryTree.css';
+
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useVmList } from '../hooks/useVmList';

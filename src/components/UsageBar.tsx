@@ -1,3 +1,5 @@
+import './UsageBar.css';
+
 const HIGH_USAGE = 85;
 
 export function UsageBar({ value, label, detail }: { value: number; label: string; detail?: string }) {

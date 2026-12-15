@@ -1,3 +1,5 @@
+import './VmState.css';
+
 import { TRANSITIONAL_STATUSES, type VmStatus } from '../types';
 import { ErrorIcon, PauseIcon, PlayIcon, SpinnerIcon, StopIcon } from './Icons';
 

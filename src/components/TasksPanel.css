@@ -1,0 +1,132 @@
+.tasks {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: 200px;
+  background: var(--panel);
+  border-top: 1px solid var(--border-strong);
+}
+
+.tasks--collapsed {
+  height: auto;
+}
+
+.tasks__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 12px 0 6px;
+  background: var(--panel-alt);
+  border-bottom: 1px solid var(--border);
+}
+
+.tasks__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font-weight: 600;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tasks__meta {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tasks__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.tasks-table {
+  width: 100%;
+  min-width: 760px;
+  font-size: 12px;
+  border-collapse: collapse;
+}
+
+.tasks-table th {
+  position: sticky;
+  top: 0;
+  height: 26px;
+  padding: 0 10px;
+  font-weight: 600;
+  text-align: left;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.tasks-table td {
+  height: 26px;
+  padding: 0 10px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.tasks-table__target {
+  font-weight: 500;
+}
+
+.tasks-table__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.tasks-table__empty {
+  color: var(--text-muted);
+}
+
+.task-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-status--ok svg {
+  color: var(--ok);
+}
+
+.task-status--failed {
+  color: var(--danger);
+}
+
+.task-progress {
+  display: inline-block;
+  width: 90px;
+  height: 6px;
+  background: var(--track);
+}
+
+.task-progress__fill {
+  display: block;
+  height: 100%;
+  background: var(--busy);
+  transform-origin: left;
+  transition: transform 0.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-progress__fill {
+    transition: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .tasks {
+    height: 160px;
+  }
+
+  .tasks--collapsed {
+    height: auto;
+  }
+}

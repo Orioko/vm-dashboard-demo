@@ -1,3 +1,5 @@
+import './VmTable.css';
+
 import {
   type ColumnDef,
   getCoreRowModel,

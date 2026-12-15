@@ -1,3 +1,5 @@
+import './AppAlerts.css';
+
 import { useAppDispatch, useAppSelector } from '../store';
 import { actionErrorDismissed } from '../store/tasksSlice';
 import { AlertIcon, ErrorIcon } from './Icons';

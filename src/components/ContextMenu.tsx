@@ -1,3 +1,5 @@
+import './ContextMenu.css';
+
 import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export interface MenuItem {

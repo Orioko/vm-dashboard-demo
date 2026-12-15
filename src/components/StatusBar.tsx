@@ -1,3 +1,5 @@
+import './StatusBar.css';
+
 import { useEffect, useState } from 'react';
 
 import { metrics, type Metrics } from '../metrics';
