@@ -3,7 +3,7 @@ import type { StateFilter } from '../../viewState';
 
 export function matchesScope(vm: Vm, scope: InventoryScope) {
   if (scope.kind === 'cluster') return vm.cluster === scope.name;
-  if (scope.kind === 'node') return vm.host === scope.name;
+  if (scope.kind === 'node') return vm.cluster === scope.cluster && vm.host === scope.name;
   return true;
 }
 

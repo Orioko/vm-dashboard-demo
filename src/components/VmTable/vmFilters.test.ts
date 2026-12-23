@@ -30,6 +30,9 @@ describe('matchesScope', () => {
     expect(
       inventory.filter((item) => matchesScope(item, { kind: 'node', cluster: 'cluster-a', name: 'node-02' })),
     ).toHaveLength(1);
+    expect(
+      inventory.filter((item) => matchesScope(item, { kind: 'node', cluster: 'cluster-b', name: 'node-02' })),
+    ).toHaveLength(0);
     expect(inventory.filter((item) => matchesScope(item, { kind: 'all' }))).toHaveLength(3);
   });
 });

@@ -147,7 +147,7 @@ export function InventoryTree({ scope, onScopeChange }: InventoryTreeProps) {
                         icon={<NodeIcon />}
                         label={node.name}
                         summary={node}
-                        selected={scope.kind === 'node' && scope.name === node.name}
+                        selected={scope.kind === 'node' && scope.cluster === cluster.name && scope.name === node.name}
                         onSelect={() => onScopeChange({ kind: 'node', cluster: cluster.name, name: node.name })}
                       />
                     </li>
