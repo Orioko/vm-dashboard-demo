@@ -49,6 +49,26 @@ describe('Proxmox actions', () => {
     expect(proxmox.state.commands.slice(3)).toEqual(['shutdown 100', 'reboot 100']);
   });
 
+  it('forces a guest to stop, also while it ignores a shutdown', async () => {
+    await act('forceStop', ['qemu/100', 'qemu/102']);
+    expect(proxmox.state.commands.sort()).toEqual(['stop 100', 'stop 102']);
+
+    proxmox.state.tasks = [task('UPID:1', { type: 'qmshutdown' })];
+    await api.poll();
+    await act('forceStop', ['qemu/100']);
+    expect(proxmox.state.commands.at(-1)).toBe('stop 100 overrule-shutdown=1');
+    expect(records.at(-2)).toMatchObject({ event: 'requested', action: 'forceStop', user: 'anna', command: 'stop' });
+  });
+
+  it('does not force a guest that is off, hibernated or restarting', async () => {
+    proxmox.state.tasks = [task('UPID:1', { type: 'qmreboot' })];
+    await api.poll();
+    const { body } = await act('forceStop', ['qemu/100', 'qemu/101', 'qemu/103']);
+
+    expect(body.rejected).toHaveLength(3);
+    expect(proxmox.state.commands).toEqual([]);
+  });
+
   it('skips guests the action does not fit and sends a repeated id once', async () => {
     const { status, body } = await act('stop', ['qemu/100', 'qemu/100', 'qemu/101', 'qemu/102', 'qemu/999']);
 

@@ -14,6 +14,11 @@ describe('planAction', () => {
     expect(plan.skippedCount).toBe(3);
   });
 
+  it('can force a VM to stop while it is shutting down, but not while it restarts', () => {
+    const vms = [vm('1', 'stopping'), vm('2', 'rebooting'), vm('3', 'stopped'), vm('4', 'paused')];
+    expect(planAction(vms, {}, 'forceStop').targets.map(({ id }) => id)).toEqual(['1', '4']);
+  });
+
   it('asks before anything disruptive or bulk, but not before powering on one VM', () => {
     const stopped = [vm('1', 'stopped'), vm('2', 'stopped')];
 
@@ -21,5 +26,6 @@ describe('planAction', () => {
     expect(needsConfirmation(planAction(stopped, {}, 'start'))).toBe(true);
     expect(needsConfirmation(planAction([vm('1', 'running')], {}, 'stop'))).toBe(true);
     expect(needsConfirmation(planAction([vm('1', 'running')], {}, 'reboot'))).toBe(true);
+    expect(needsConfirmation(planAction([vm('1', 'running')], {}, 'forceStop'))).toBe(true);
   });
 });

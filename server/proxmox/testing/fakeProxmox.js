@@ -55,7 +55,7 @@ export async function startFakeProxmox({ port = 0 } = {}) {
     return state.responses[path];
   };
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const send = (status, data) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ data: data ?? null }));
@@ -66,8 +66,10 @@ export async function startFakeProxmox({ port = 0 } = {}) {
 
     if (req.method === 'POST') {
       const [, node, , vmid, command] = req.url.match(/nodes\/(\w+)\/(\w+)\/(\d+)\/status\/(\w+)$/);
-      state.commands.push(`${command} ${vmid}`);
-      if (state.refuse === 'drop') return req.destroy();
+      let params = '';
+      for await (const chunk of req) params += chunk;
+      state.commands.push([command, vmid, params].filter(Boolean).join(' '));
+      if (state.refuse === 'drop') return req.socket.destroy();
       if (state.refuse) {
         res.writeHead(403, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ data: null, message: `${state.refuse}\n` }));

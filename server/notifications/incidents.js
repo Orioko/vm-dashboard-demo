@@ -9,6 +9,9 @@ const EXPECTED_STOP_TASKS = new Set([
 // They end with an error whenever a console window is closed or never opened.
 const CONSOLE_TASKS = new Set(['vncproxy', 'vncshell', 'termproxy', 'spiceproxy', 'spiceshell']);
 
+const SHUTDOWN_TASKS = new Set(['qmshutdown', 'vzshutdown']);
+const FORCED_STOP_TASKS = new Set(['qmstop', 'vzstop']);
+
 const TASK_MEMORY_MS = 120_000;
 const MAX_ERROR_LENGTH = 150;
 
@@ -80,7 +83,24 @@ export function createIncidents({ notify, stopGraceMs = 15_000, outageGraceMs = 
     }
     // Only a backup covers guests it does not name.
     if (task.vmId === null && task.action !== 'vzdump') return;
-    stopTasks.set(task.id, { vmId: task.vmId, running, lastSeenAt: now() });
+    stopTasks.set(task.id, {
+      vmId: task.vmId,
+      action: task.action,
+      startedAt: task.startedAt,
+      running,
+      lastSeenAt: now(),
+    });
+  }
+
+  const isOverruled = (shutdown) =>
+    [...stopTasks.values()].some(
+      (task) =>
+        FORCED_STOP_TASKS.has(task.action) && task.vmId === shutdown.vmId && task.startedAt >= shutdown.startedAt,
+    );
+
+  function reportTask(task) {
+    const author = task.initiator ? `, started by ${task.initiator}` : '';
+    notify(`⚠️ ${taskNames[task.action] ?? task.action} failed on ${task.vmName}${author}: ${shorten(task.error)}`);
   }
 
   function onTask(task) {
@@ -88,8 +108,11 @@ export function createIncidents({ notify, stopGraceMs = 15_000, outageGraceMs = 
     if (!ready || task.status !== 'failed' || CONSOLE_TASKS.has(task.action) || reportedTasks.has(task.id)) return;
 
     reportedTasks.add(task.id);
-    const author = task.initiator ? `, started by ${task.initiator}` : '';
-    notify(`⚠️ ${taskNames[task.action] ?? task.action} failed on ${task.vmName}${author}: ${shorten(task.error)}`);
+    if (!SHUTDOWN_TASKS.has(task.action)) return reportTask(task);
+    // A forced stop ends the shutdown with an error, and may show up in the task log after it.
+    setTimeout(() => {
+      if (!isOverruled(task)) reportTask(task);
+    }, stopGraceMs);
   }
 
   function onSource({ status, error }) {

@@ -15,7 +15,7 @@ export interface Vm {
   updatedAt: number;
 }
 
-export type VmAction = 'start' | 'stop' | 'reboot';
+export type VmAction = 'start' | 'stop' | 'reboot' | 'forceStop';
 
 export type InventoryScope =
   { kind: 'all' } | { kind: 'cluster'; name: string } | { kind: 'node'; cluster: string; name: string };
@@ -77,12 +77,12 @@ export interface SourceState {
 export const TRANSITIONAL_STATUSES: ReadonlySet<VmStatus> = new Set(['starting', 'stopping', 'rebooting']);
 
 export const ALLOWED_ACTIONS: Record<VmStatus, readonly VmAction[]> = {
-  running: ['stop', 'reboot'],
+  running: ['stop', 'reboot', 'forceStop'],
   stopped: ['start'],
-  paused: ['start'],
-  error: ['start', 'stop'],
+  paused: ['start', 'forceStop'],
+  error: ['start', 'stop', 'forceStop'],
   starting: [],
-  stopping: [],
+  stopping: ['forceStop'],
   rebooting: [],
   unknown: [],
 };

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 const CONCURRENCY = 4;
+const FORCE_STOPPABLE = new Set(['running', 'paused', 'stopping']);
 
 function planCommand(action, guest, vm) {
   if (action === 'start' && vm.status === 'stopped') return 'start';
@@ -8,10 +9,16 @@ function planCommand(action, guest, vm) {
   if (action === 'start' && vm.status === 'paused') return guest.status === 'stopped' ? 'start' : 'resume';
   if (action === 'stop' && vm.status === 'running') return 'shutdown';
   if (action === 'reboot' && vm.status === 'running') return 'reboot';
+  if (action === 'forceStop' && guest.status !== 'stopped' && FORCE_STOPPABLE.has(vm.status)) return 'stop';
   return null;
 }
 
+// A shutdown the guest ignores keeps it locked, so a plain stop would fail until the shutdown times out.
+const commandParams = (command, vm) =>
+  command === 'stop' && vm.status === 'stopping' ? { 'overrule-shutdown': 1 } : undefined;
+
 function refusal(action, vm) {
+  if (action === 'forceStop') return `Cannot force a VM to stop while it is ${vm.status}`;
   if (action === 'stop' && vm.status === 'paused') return 'Resume a suspended VM before shutting it down';
   return `Cannot ${action} a VM that is ${vm.status}`;
 }
@@ -44,7 +51,7 @@ export function createProxmoxActions({ client, audit, now = Date.now }) {
   async function send({ vmId, guest, vm, command }, action, user) {
     const { node, type, vmid } = guest;
     try {
-      const taskId = await client.post(`/nodes/${node}/${type}/${vmid}/status/${command}`);
+      const taskId = await client.post(`/nodes/${node}/${type}/${vmid}/status/${command}`, commandParams(command, vm));
       initiators.set(taskId, user);
       const task = {
         id: taskId,

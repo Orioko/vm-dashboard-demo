@@ -61,6 +61,12 @@
   border-color: var(--accent);
 }
 
+.confirm__button--danger {
+  color: var(--icon-contrast);
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
 .confirm__button:focus-visible {
   outline-offset: 2px;
 }
