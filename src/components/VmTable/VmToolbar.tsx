@@ -33,7 +33,7 @@ export function VmToolbar({
   return (
     <div className="toolbar" role="toolbar" aria-label="Virtual machine actions">
       <div className="toolbar__group">
-        {readOnly && <span className="toolbar__note">Read-only connection</span>}
+        {readOnly && <span className="toolbar__note">Read-only access</span>}
         {!readOnly &&
           VM_ACTIONS.map(({ action, label, icon }) => (
             <button

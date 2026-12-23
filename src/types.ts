@@ -39,6 +39,11 @@ export interface BackendInfo {
   simulation: boolean;
 }
 
+export interface SessionInfo {
+  authRequired: boolean;
+  user: { name: string; role: 'viewer' | 'operator' } | null;
+}
+
 export interface SourceState {
   status: 'connecting' | 'ok' | 'unreachable';
   error: string | null;

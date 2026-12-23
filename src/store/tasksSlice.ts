@@ -1,6 +1,6 @@
 import { createAsyncThunk, createEntityAdapter, createSlice } from '@reduxjs/toolkit';
 
-import { loadJson, requestJson } from '../api/requestJson';
+import { loadJson, postJson } from '../api/requestJson';
 import { eventsReceived, type TaskUpdatedEvent } from '../realtime/events';
 import type { Task, VmAction } from '../types';
 import type { RootState } from './index';
@@ -28,11 +28,7 @@ interface ActionResponse {
 export const runVmAction = createAsyncThunk(
   'tasks/runVmAction',
   ({ vmIds, action }: { vmIds: string[]; action: VmAction }) =>
-    requestJson<ActionResponse>('/api/actions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ vmIds, action }),
-    }),
+    postJson<ActionResponse>('/api/actions', { vmIds, action }),
 );
 
 export const fetchTasks = createAsyncThunk('tasks/fetch', () => loadJson<{ items: Task[]; seq: number }>('/api/tasks'));

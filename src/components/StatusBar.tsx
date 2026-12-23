@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { metrics, type Metrics } from '../metrics';
 import { transport } from '../api/transport';
 import { useAppSelector } from '../store';
+import { selectCanSimulate } from '../store/permissions';
 
 const CONNECTION_LABELS = {
   idle: 'Not connected',
@@ -44,7 +45,7 @@ export function StatusBar({ batching, onBatchingChange }: StatusBarProps) {
   const rates = useRates();
   const status = useAppSelector((state) => state.connection.status);
   const reconnects = useAppSelector((state) => state.connection.reconnects);
-  const simulation = useAppSelector((state) => state.vms.backend?.simulation ?? false);
+  const canSimulate = useAppSelector(selectCanSimulate);
   const gapResyncs = useAppSelector((state) => state.connection.gapResyncs);
 
   const simulate = (failure: 'drop-connections' | 'stall-connections' | 'drop-events') => {
@@ -86,7 +87,7 @@ export function StatusBar({ batching, onBatchingChange }: StatusBarProps) {
           <input type="checkbox" checked={batching} onChange={(event) => onBatchingChange(event.target.checked)} />
           Batch events per frame
         </label>
-        {simulation && (
+        {canSimulate && (
           <span className="statusbar__simulate">
             Simulate:
             <button type="button" className="link-button" onClick={() => simulate('drop-connections')}>

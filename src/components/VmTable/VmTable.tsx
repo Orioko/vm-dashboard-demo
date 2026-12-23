@@ -16,6 +16,7 @@ import { useLatest } from '../../hooks/useLatest';
 import type { HistoryMode } from '../../hooks/useViewState';
 import { useVmList } from '../../hooks/useVmList';
 import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
+import { selectReadOnly } from '../../store/permissions';
 import { runVmAction } from '../../store/tasksSlice';
 import type { Vm, VmAction } from '../../types';
 import { SORTABLE_COLUMNS, type SortableColumn, type ViewState } from '../../viewState';
@@ -72,7 +73,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const requestedVmIds = useAppSelector((state) => state.tasks.requestedVmIds);
-  const readOnly = useAppSelector((state) => state.vms.backend?.readOnly ?? false);
+  const readOnly = useAppSelector(selectReadOnly);
   const loadStatus = useAppSelector((state) => state.vms.loadStatus);
   const sourceReady = useAppSelector((state) => state.vms.source?.status === 'ok');
   const loadError = useAppSelector((state) => state.vms.error);

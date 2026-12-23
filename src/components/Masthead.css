@@ -1,0 +1,77 @@
+.masthead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--masthead);
+  color: var(--masthead-text);
+}
+
+.masthead__logo {
+  width: 16px;
+  height: 16px;
+  fill: var(--masthead-accent);
+}
+
+.masthead__title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.masthead__divider {
+  width: 1px;
+  height: 18px;
+  background: rgb(255 255 255 / 0.25);
+}
+
+.masthead__context {
+  opacity: 0.8;
+}
+
+.masthead__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.masthead__name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.masthead__role {
+  opacity: 0.8;
+}
+
+.masthead__button {
+  height: 26px;
+  padding: 0 10px;
+  white-space: nowrap;
+  background: none;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.masthead__button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.masthead :focus-visible {
+  outline-color: var(--masthead-accent);
+}
+
+@media (max-width: 600px) {
+  .masthead__divider,
+  .masthead__context,
+  .masthead__role {
+    display: none;
+  }
+}
