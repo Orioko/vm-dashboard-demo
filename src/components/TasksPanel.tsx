@@ -96,6 +96,7 @@ export function TasksPanel() {
               <tr>
                 <th scope="col">Task name</th>
                 <th scope="col">Target</th>
+                <th scope="col">Started by</th>
                 <th scope="col">Status</th>
                 <th scope="col">Start time</th>
                 <th scope="col">Completion time</th>
@@ -104,7 +105,7 @@ export function TasksPanel() {
             <tbody>
               {tasks.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="tasks-table__empty">
+                  <td colSpan={6} className="tasks-table__empty">
                     No recent tasks.{!readOnly && ' Select virtual machines and use Power on, Shut down or Restart.'}
                   </td>
                 </tr>
@@ -113,6 +114,7 @@ export function TasksPanel() {
                   <tr key={task.id}>
                     <td>{taskName(task.action)}</td>
                     <td className="tasks-table__target">{task.vmName}</td>
+                    <td>{task.initiator ?? '—'}</td>
                     <td>
                       <TaskStatus task={task} />
                     </td>

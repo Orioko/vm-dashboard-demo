@@ -26,6 +26,7 @@ export interface Task {
   vmId: string | null;
   vmName: string;
   action: string;
+  initiator: string | null;
   status: TaskStatus;
   progress: number | null;
   error: string | null;
@@ -37,6 +38,7 @@ export interface BackendInfo {
   name: string;
   readOnly: boolean;
   simulation: boolean;
+  maxVmsPerAction: number;
 }
 
 export interface SessionInfo {
@@ -55,7 +57,7 @@ export const TRANSITIONAL_STATUSES: ReadonlySet<VmStatus> = new Set(['starting',
 export const ALLOWED_ACTIONS: Record<VmStatus, readonly VmAction[]> = {
   running: ['stop', 'reboot'],
   stopped: ['start'],
-  paused: ['start', 'stop'],
+  paused: ['start'],
   error: ['start', 'stop'],
   starting: [],
   stopping: [],

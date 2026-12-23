@@ -1,0 +1,106 @@
+import { randomUUID } from 'node:crypto';
+
+const CONCURRENCY = 4;
+
+function planCommand(action, guest, vm) {
+  if (action === 'start' && vm.status === 'stopped') return 'start';
+  // A hibernated guest is stopped and starts from its saved state; one paused in memory has to be resumed.
+  if (action === 'start' && vm.status === 'paused') return guest.status === 'stopped' ? 'start' : 'resume';
+  if (action === 'stop' && vm.status === 'running') return 'shutdown';
+  if (action === 'reboot' && vm.status === 'running') return 'reboot';
+  return null;
+}
+
+function refusal(action, vm) {
+  if (action === 'stop' && vm.status === 'paused') return 'Resume a suspended VM before shutting it down';
+  return `Cannot ${action} a VM that is ${vm.status}`;
+}
+
+export function createProxmoxActions({ client, audit, now = Date.now }) {
+  const inFlight = new Set();
+  const initiators = new Map(
+    audit.recent.filter((record) => record.taskId).map((record) => [record.taskId, record.user]),
+  );
+
+  function plan(action, vmIds, find) {
+    const accepted = [];
+    const rejected = [];
+
+    for (const vmId of vmIds) {
+      const { guest, vm } = find(vmId);
+      if (!guest || !vm) {
+        rejected.push({ vmId, reason: 'VM not found' });
+      } else if (inFlight.has(vmId)) {
+        rejected.push({ vmId, reason: 'Another action on this VM is being sent' });
+      } else {
+        const command = planCommand(action, guest, vm);
+        if (command) accepted.push({ vmId, guest, vm, command });
+        else rejected.push({ vmId, reason: refusal(action, vm) });
+      }
+    }
+    return { accepted, rejected };
+  }
+
+  async function send({ vmId, guest, vm, command }, action, user) {
+    const { node, type, vmid } = guest;
+    try {
+      const taskId = await client.post(`/nodes/${node}/${type}/${vmid}/status/${command}`);
+      initiators.set(taskId, user);
+      const task = {
+        id: taskId,
+        vmId,
+        vmName: vm.name,
+        action: taskId.split(':')[5] ?? action,
+        initiator: user,
+        status: 'running',
+        progress: null,
+        error: null,
+        startedAt: now(),
+        finishedAt: null,
+      };
+      return { vmId, result: 'accepted', taskId, task };
+    } catch (error) {
+      return { vmId, result: error.answered ? 'refused' : 'unknown', error: error.message };
+    }
+  }
+
+  async function run({ action, vmIds, user, find }) {
+    const { accepted, rejected } = plan(action, vmIds, find);
+    if (accepted.length === 0) return { tasks: [], rejected };
+
+    const request = { requestId: randomUUID(), user, action };
+    for (const { vmId } of accepted) inFlight.add(vmId);
+
+    try {
+      // Nothing is sent to Proxmox unless there is a record of who asked for it.
+      await audit.write(
+        accepted.map(({ vmId, vm, command }) => ({
+          ...request,
+          event: 'requested',
+          vmId,
+          vmName: vm.name,
+          node: vm.host,
+          command,
+        })),
+      );
+
+      const results = [];
+      const queue = [...accepted];
+      const work = async () => {
+        for (let item = queue.shift(); item; item = queue.shift()) results.push(await send(item, action, user));
+      };
+      await Promise.all(Array.from({ length: CONCURRENCY }, work));
+
+      await audit
+        .write(results.map(({ vmId, result, taskId, error }) => ({ ...request, event: result, vmId, taskId, error })))
+        .catch((error) => console.error(`Could not write action results to the audit log: ${error.message}`));
+
+      for (const { vmId, error } of results) if (error) rejected.push({ vmId, reason: error });
+      return { tasks: results.flatMap(({ task }) => task ?? []), rejected };
+    } finally {
+      for (const { vmId } of accepted) inFlight.delete(vmId);
+    }
+  }
+
+  return { run, initiatorOf: (taskId) => initiators.get(taskId) };
+}

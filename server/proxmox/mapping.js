@@ -55,12 +55,52 @@ export function toVm(resource, { clusterName, details }) {
   };
 }
 
+const TASK_TRANSITIONS = {
+  qmstart: 'starting',
+  qmresume: 'starting',
+  vzstart: 'starting',
+  vzresume: 'starting',
+  qmshutdown: 'stopping',
+  qmstop: 'stopping',
+  vzshutdown: 'stopping',
+  vzstop: 'stopping',
+  qmreboot: 'rebooting',
+  vzreboot: 'rebooting',
+};
+
+const SETTLED_STATUS = { starting: 'running', stopping: 'stopped', rebooting: 'running' };
+
+// The guest list lags behind the task log, so a finished task may still show the previous state for a while.
+const SETTLE_WINDOW_MS = 15_000;
+
+export function transitionsByVmid(tasks, now) {
+  const latest = new Map();
+  for (const task of tasks) {
+    if (!TASK_TRANSITIONS[task.type]) continue;
+    const previous = latest.get(String(task.id));
+    if (!previous || task.starttime >= previous.starttime) latest.set(String(task.id), task);
+  }
+
+  const transitions = new Map();
+  for (const [vmid, { type, endtime, status }] of latest) {
+    const settling = status === 'OK' && now - endtime * 1000 < SETTLE_WINDOW_MS;
+    if (!endtime || settling) transitions.set(vmid, { status: TASK_TRANSITIONS[type], finished: Boolean(endtime) });
+  }
+  return transitions;
+}
+
+export function withTransition(vm, transition) {
+  if (!transition || vm.status === 'unknown') return vm;
+  if (transition.finished && vm.status === SETTLED_STATUS[transition.status]) return vm;
+  return { ...vm, status: transition.status };
+}
+
 function taskStatus({ endtime, status }) {
   if (!endtime) return 'running';
   return status === 'OK' || status?.startsWith('WARNINGS') ? 'succeeded' : 'failed';
 }
 
-export function toTask(task, guestsByVmid) {
+export function toTask(task, guestsByVmid, initiator = task.user) {
   const guest = guestsByVmid.get(String(task.id));
   const status = taskStatus(task);
 
@@ -69,6 +109,7 @@ export function toTask(task, guestsByVmid) {
     vmId: guest?.id ?? null,
     vmName: guest?.name ?? (task.id || task.node),
     action: task.type,
+    initiator: initiator ?? null,
     status,
     progress: status === 'succeeded' ? 100 : null,
     error: status === 'failed' ? (task.status ?? 'Unknown error') : null,

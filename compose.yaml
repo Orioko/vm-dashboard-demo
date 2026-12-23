@@ -4,6 +4,7 @@ services:
     env_file: .env
     environment:
       AUTH_USERS_FILE: /data/users.json
+      AUDIT_LOG_FILE: /data/audit.jsonl
     volumes:
       - users:/data
     ports:

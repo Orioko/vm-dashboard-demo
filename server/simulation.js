@@ -2,7 +2,7 @@ import { createPicker } from './random.js';
 
 const TRANSITIONS = {
   start: { from: ['stopped', 'paused', 'error'], during: 'starting', to: 'running' },
-  stop: { from: ['running', 'paused', 'error'], during: 'stopping', to: 'stopped' },
+  stop: { from: ['running', 'error'], during: 'stopping', to: 'stopped' },
   reboot: { from: ['running'], during: 'rebooting', to: 'running' },
 };
 
@@ -45,7 +45,7 @@ export function createSimulation({ vms, random, emit }) {
     }
   }
 
-  function startTasks(vmIds, action) {
+  function startTasks(vmIds, action, initiator) {
     const transition = TRANSITIONS[action];
     const tasks = [];
     const rejected = [];
@@ -67,6 +67,7 @@ export function createSimulation({ vms, random, emit }) {
         vmId,
         vmName: vm.name,
         action,
+        initiator,
         status: 'running',
         progress: 0,
         error: null,

@@ -22,6 +22,7 @@ It models the management consoles of virtualization and VDI platforms: the data 
 | A table with 10,000 live rows re-rendering on every update | Each row subscribes to its own VM by id. The list the table sorts is rebuilt only when order-relevant fields change (state, a new snapshot), or once per second when sorting by a live metric | [`useVmList.ts`](src/hooks/useVmList.ts), [`VmRow.tsx`](src/components/VmTable/VmRow.tsx), [`vmsSlice.ts`](src/store/vmsSlice.ts) |
 | Rendering 10,000 rows | Headless TanStack Table for sorting, TanStack Virtual for windowing, sticky header via `scrollMargin` | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx) |
 | Bulk actions on things the user cannot see | Actions apply only to selected rows that are visible; changing the inventory scope clears the selection; menu items are enabled only for states that allow the action | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx), [`vmMenuItems.ts`](src/components/VmTable/vmMenuItems.ts) |
+| Actions that are easy to trigger by mistake | Shutting down, restarting and every bulk action ask first and name the machines; only machines in a suitable state are sent, and the server checks again | [`actionPlan.ts`](src/components/VmTable/actionPlan.ts), [`ConfirmActionDialog.tsx`](src/components/VmTable/ConfirmActionDialog.tsx) |
 | Long-running operations | Operations are tasks with progress; the UI shows "Queued…" and transitional states instead of optimistic results. A task event that arrives before the HTTP response is never overwritten by it, and a resync replaces the task list, so tasks that finished while offline do not stay "running" | [`tasksSlice.ts`](src/store/tasksSlice.ts), [`TasksPanel.tsx`](src/components/TasksPanel.tsx) |
 | Sharing what you see | Scope, sorting, state filter and search live in the URL; inventory navigation adds history entries, so Back works | [`viewState.ts`](src/viewState.ts), [`useViewState.ts`](src/hooks/useViewState.ts) |
 | A snapshot request that fails | Retried automatically; if it still fails, an alert says the inventory may be out of date and offers a retry | [`requestJson.ts`](src/api/requestJson.ts), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
@@ -42,9 +43,9 @@ The **Simulate** links in the status bar break things on purpose:
 
 The layout follows the conventions of virtualization management consoles, so it feels familiar to the people who use them every day: an inventory tree (clusters and nodes with VM counts and error markers), a dense data grid with a selection toolbar (Power on / Shut down / Restart) and a right-click menu instead of per-row buttons, VM states as icon plus label, a collapsible **Recent tasks** panel, and full-width application alerts. Light and dark themes follow the system setting.
 
-## Connect to Proxmox VE (read-only)
+## Connect to Proxmox VE
 
-The server can read a real Proxmox VE cluster instead of the simulation. It polls the Proxmox API, compares the result with the previous one and streams the differences through the same event protocol. Nothing can be changed through this connection: the server only sends `GET` requests, and the action buttons are hidden.
+The server can read a real Proxmox VE cluster instead of the simulation. It polls the Proxmox API, compares the result with the previous one and streams the differences through the same event protocol. By default the connection is read-only: the server only sends `GET` requests, and the action buttons are hidden. [Power actions](#power-actions) are a separate opt-in.
 
 1. Create a user and an API token with the `PVEAuditor` role on `/`. With privilege separation enabled, the token needs its own permission entry.
 2. Copy `.env.example` to `.env` and fill in the URL and the token.
@@ -72,11 +73,13 @@ node --env-file=.env server/index.js
 | `PROXMOX_CA_FILE` | | CA certificate for a self-signed installation (`/etc/pve/pve-root-ca.pem` on a node) |
 | `PROXMOX_INSECURE_TLS` | | `1` turns off certificate verification. Prefer `PROXMOX_CA_FILE` |
 | `PROXMOX_POLL_INTERVAL_MS` | `5000` | Pause between polls |
+| `PROXMOX_ALLOW_ACTIONS` | | `1` lets operators run power actions |
+| `AUDIT_LOG_FILE` | `./data/audit.jsonl` | Where power actions are recorded |
 | `HOST` | `127.0.0.1` | Address to listen on |
 
 ### Users and roles
 
-Users live in the file named by `AUTH_USERS_FILE`; passwords are stored as scrypt hashes. A `viewer` can only look, an `operator` can also run actions (today only in the simulation, because the Proxmox connection is read-only).
+Users live in the file named by `AUTH_USERS_FILE`; passwords are stored as scrypt hashes. A `viewer` can only look, an `operator` can also run actions, if the server allows them.
 
 ```bash
 npm run users -- list
@@ -95,7 +98,26 @@ Changes apply without a restart: a removed user, or one whose password changed, 
 
 The server speaks plain HTTP. To open it to a network, put it behind a reverse proxy with HTTPS that passes the original `Host` header and WebSocket upgrades. Without a login, a server connected to Proxmox refuses to listen on anything but localhost.
 
-Limitations: IP addresses of virtual machines need the QEMU guest agent and the `VM.GuestAgent.Audit` privilege; a VM paused in memory is shown as powered on, because the cluster overview does not report it.
+### Power actions
+
+With `PROXMOX_ALLOW_ACTIONS=1` operators can power on, shut down and restart guests, up to 100 at a time.
+
+The token needs the `VM.PowerMgmt` privilege in addition to `PVEAuditor`. Assign both roles on the same path, because a role on `/vms` would replace the one inherited from `/`:
+
+```bash
+pveum role add DashboardOperator --privs VM.PowerMgmt
+pveum acl modify / --users dashboard@pve --roles PVEAuditor,DashboardOperator
+pveum acl modify / --tokens 'dashboard@pve!read' --roles PVEAuditor,DashboardOperator
+```
+
+- The server does not start with actions allowed unless the login is on, so every action has an author.
+- The UI asks for confirmation before shutting down or restarting, and before any action on several machines, and lists the machines it will affect.
+- Each action is written to the audit log, one JSON object per line: who asked, for which guest, and whether Proxmox accepted it. The request is recorded before it is sent; if that fails, nothing is sent. The outcome of an accepted task is in **Recent tasks** and in the Proxmox task log.
+- Proxmox sees one token for all users. **Started by** in Recent tasks shows the dashboard user instead.
+
+Shutting down asks the guest system to stop, so it fails after a timeout if the guest does not react. There is no forced power-off.
+
+Limitations: IP addresses of virtual machines need the QEMU guest agent and the `VM.GuestAgent.Audit` privilege.
 
 ## Run it
 

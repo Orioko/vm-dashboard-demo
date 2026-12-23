@@ -23,7 +23,7 @@ export interface MockConnection {
 export interface MockApi {
   start: () => void;
   stop: () => void;
-  handle: (method: string, pathname: string, body?: unknown) => Promise<MockResponse>;
+  handle: (method: string, pathname: string, body?: unknown, user?: { name: string } | null) => Promise<MockResponse>;
   connect: (client: MockClient) => MockConnection;
 }
 

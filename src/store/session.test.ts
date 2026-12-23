@@ -13,7 +13,7 @@ const credentials = { name: 'anna', password: 'secret' };
 const snapshot = {
   items: [{ id: 'a' } as Vm],
   seq: 1,
-  backend: { name: 'Lab', readOnly: false, simulation: false },
+  backend: { name: 'Lab', readOnly: false, simulation: false, maxVmsPerAction: 100 },
   source: { status: 'ok' as const, error: null, lastSuccessAt: 0 },
 };
 

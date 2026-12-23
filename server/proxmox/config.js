@@ -36,6 +36,7 @@ export function readProxmoxConfig(env) {
     tokenSecret,
     ca: env.PROXMOX_CA_FILE ? readFileSync(env.PROXMOX_CA_FILE) : undefined,
     insecureTls: env.PROXMOX_INSECURE_TLS === '1',
+    allowActions: env.PROXMOX_ALLOW_ACTIONS === '1',
     pollIntervalMs: parseInterval(env.PROXMOX_POLL_INTERVAL_MS),
   };
 }

@@ -22,6 +22,7 @@ const build = (overrides: Partial<VmMenuOptions>) =>
     targets: [],
     requestedVmIds: {},
     readOnly: false,
+    maxVmsPerAction: 2,
     canShowNode: true,
     onAction: vi.fn(),
     onCopy: vi.fn(),
@@ -52,6 +53,11 @@ describe('buildVmMenuItems', () => {
     const items = byId(build({ targets: [vm('1', 'stopped')], requestedVmIds: { '1': true } }));
 
     expect(items.start.disabled).toBe(true);
+  });
+
+  it('disables actions above the limit of the backend', () => {
+    const targets = ['1', '2', '3'].map((id) => vm(id, 'stopped'));
+    expect(byId(build({ targets })).start.disabled).toBe(true);
   });
 
   it('leaves only harmless items on a read-only connection', () => {

@@ -9,8 +9,8 @@ const PORT = Number(process.env.API_PORT ?? 4000);
 const HOST = process.env.HOST ?? '127.0.0.1';
 
 function start() {
-  const { api, simulation, description } = createBackend(process.env);
-  const auth = createAuthFromEnv(process.env, { host: HOST, simulation });
+  const { api, simulation, allowsActions, description } = createBackend(process.env);
+  const auth = createAuthFromEnv(process.env, { host: HOST, simulation, allowsActions });
   const serveStatic = createStaticFiles(fileURLToPath(new URL('../dist', import.meta.url)));
 
   api.start();
