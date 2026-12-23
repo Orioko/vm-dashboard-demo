@@ -1,6 +1,6 @@
 services:
   dashboard:
-    image: ghcr.io/orioko/vm-dashboard-demo:${DASHBOARD_VERSION:-latest}
+    image: ghcr.io/orioko/vmdeck:${DASHBOARD_VERSION:-latest}
     build: .
     env_file: .env
     environment:

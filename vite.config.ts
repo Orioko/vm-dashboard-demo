@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 const API_PORT = Number(process.env.API_PORT ?? 4000);
 
 export default defineConfig(({ mode }) => ({
-  base: mode === 'demo' ? '/vm-dashboard-demo/' : '/',
+  base: mode === 'demo' ? '/vmdeck/' : '/',
   plugins: [react()],
   worker: { format: 'es' },
   server: {

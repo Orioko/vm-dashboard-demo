@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  directory = mkdtempSync(path.join(tmpdir(), 'vm-dashboard-'));
+  directory = mkdtempSync(path.join(tmpdir(), 'vmdeck-'));
   file = path.join(directory, 'users.json');
   writeUsers(file, [user('anna', 'operator'), user('bob', 'viewer')]);
   time = Date.now();

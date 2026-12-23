@@ -18,7 +18,7 @@ function start() {
   api.start();
   createDashboardServer({ api, auth, serveStatic }).listen(PORT, HOST, () => {
     console.log(
-      `VM Dashboard on http://${HOST}:${PORT}: ${description}, login ${auth ? 'required' : 'off'}, notifications ${notifications}`,
+      `VMDeck on http://${HOST}:${PORT}: ${description}, login ${auth ? 'required' : 'off'}, notifications ${notifications}`,
     );
   });
 }

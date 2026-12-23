@@ -33,7 +33,7 @@ export function LoginPage() {
       <form className="login__form" onSubmit={onSubmit}>
         <h1 className="login__title">
           <Logo className="login__logo" />
-          VM Dashboard
+          VMDeck
         </h1>
 
         <label className="login__label">

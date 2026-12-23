@@ -27,7 +27,7 @@ async function sendTest() {
   const config = readTelegramConfig(process.env);
   if (!config) throw new Error('TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are not set');
 
-  await createTelegram(config).send('✅ VM Dashboard can send notifications here');
+  await createTelegram(config).send('✅ VMDeck can send notifications here');
   console.log('Sent. Check Telegram.');
 }
 

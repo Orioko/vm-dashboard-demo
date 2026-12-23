@@ -1,4 +1,4 @@
-const COOKIE_NAME = 'vm_dashboard_session';
+const COOKIE_NAME = 'vmdeck_session';
 
 export function readSessionCookie(header = '') {
   for (const part of header.split(';')) {

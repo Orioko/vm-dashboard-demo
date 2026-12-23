@@ -1,50 +1,21 @@
-# VM Dashboard Demo
+# VMDeck
 
-[![CI](https://github.com/Orioko/vm-dashboard-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/Orioko/vm-dashboard-demo/actions/workflows/ci.yml)
+[![CI](https://github.com/Orioko/vmdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/Orioko/vmdeck/actions/workflows/ci.yml)
 
-A real-time admin UI for **10,000 virtual machines** that stays fast while hundreds of updates per second arrive over a WebSocket.
+A fast self-hosted dashboard for [Proxmox VE](https://www.proxmox.com/en/proxmox-virtual-environment): what runs where, what is loaded, and what has just failed.
 
-It models the management consoles of virtualization and VDI platforms: the data changes on its own, operations take minutes, and a stale "Running" can lead an administrator to the wrong decision.
-
-**[Open the live demo →](https://orioko.github.io/vm-dashboard-demo/)** The page is static: the same mock backend runs in a Web Worker, so everything below, including the simulated failures, works without a server.
+**[Try it in the browser →](https://orioko.github.io/vmdeck/)** The demo is a static page with 10,000 simulated machines. It needs no server, and nothing in it is real.
 
 ![Selecting virtual machines on a node and powering them on, with live task progress](docs/demo.gif)
 
-## What it demonstrates
+- **Live inventory** of virtual machines and containers in one list: state, address, load and tags, with filters, search and links to any view.
+- **A page for each machine** with its configuration and CPU, memory, network and disk history.
+- **Power actions** with a confirmation, for one machine or many, and an audit log of who did what.
+- **Viewers and operators** with separate logins. The connection to Proxmox is read-only until you allow actions.
+- **Telegram alerts** when a guest stops unexpectedly, a task fails or Proxmox does not answer.
+- **Light on resources**: one small container, no database, no agents on the nodes.
 
-| Problem | Pattern | Where |
-| --- | --- | --- |
-| One socket per page, double reconnects, zombie timers | A single framework-agnostic socket client: exponential backoff with jitter, reconnect only from `close` | [`socketClient.ts`](src/realtime/socketClient.ts) |
-| A half-open connection that looks fine but delivers nothing | Heartbeat: if nothing arrives within a timeout after a ping, the client drops the socket and reconnects | [`socketClient.ts`](src/realtime/socketClient.ts) |
-| Hundreds of events per second → hundreds of renders | Buffer events and flush on the next frame or after 100 ms, whichever comes first (frames are throttled in covered windows); coalesce updates of the same VM | [`eventBuffer.ts`](src/realtime/eventBuffer.ts), [`events.ts`](src/realtime/events.ts) |
-| Events lost between "load the list" and "subscribe" | Subscribe first, load the snapshot on every (re)connect, replay buffered events newer than the snapshot by sequence number | [`vmsSlice.ts`](src/store/vmsSlice.ts), [`useRealtime.ts`](src/realtime/useRealtime.ts) |
-| Events lost on a live connection | Every event carries a `seq`; a jump means something was lost, and the client reloads the snapshot | [`sequence.ts`](src/realtime/sequence.ts), [`resync.ts`](src/store/resync.ts) |
-| A table with 10,000 live rows re-rendering on every update | Each row subscribes to its own VM by id. The list the table sorts is rebuilt only when order-relevant fields change (state, a new snapshot), or once per second when sorting by a live metric | [`useVmList.ts`](src/hooks/useVmList.ts), [`VmRow.tsx`](src/components/VmTable/VmRow.tsx), [`vmsSlice.ts`](src/store/vmsSlice.ts) |
-| Rendering 10,000 rows | Headless TanStack Table for sorting, TanStack Virtual for windowing, sticky header via `scrollMargin` | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx) |
-| Bulk actions on things the user cannot see | Actions apply only to selected rows that are visible; changing the inventory scope clears the selection; menu items are enabled only for states that allow the action | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx), [`vmMenuItems.ts`](src/components/VmTable/vmMenuItems.ts) |
-| Actions that are easy to trigger by mistake | Shutting down, restarting and every bulk action ask first and name the machines; only machines in a suitable state are sent, and the server checks again | [`actionPlan.ts`](src/components/VmTable/actionPlan.ts), [`ConfirmActionDialog.tsx`](src/components/VmTable/ConfirmActionDialog.tsx) |
-| Long-running operations | Operations are tasks with progress; the UI shows "Queued…" and transitional states instead of optimistic results. A task event that arrives before the HTTP response is never overwritten by it, and a resync replaces the task list, so tasks that finished while offline do not stay "running" | [`tasksSlice.ts`](src/store/tasksSlice.ts), [`TasksPanel.tsx`](src/components/TasksPanel.tsx) |
-| Sharing what you see | Scope, sorting, state and tag filters and search live in the URL; inventory navigation adds history entries, so Back works | [`viewState.ts`](src/viewState.ts), [`useViewState.ts`](src/hooks/useViewState.ts) |
-| A snapshot request that fails | Retried automatically; if it still fails, an alert says the inventory may be out of date and offers a retry | [`requestJson.ts`](src/api/requestJson.ts), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
-| Finding machines by tag | Proxmox tags are part of the live inventory. Clicking a tag filters the list, the filter shows how many machines of the current scope have each tag, and the search looks in tags too | [`TagList.tsx`](src/components/TagList.tsx), [`tagOptions.ts`](src/components/VmTable/tagOptions.ts) |
-| Alerts worth reading | A stopped guest is reported only after a check against the task log, so planned shutdowns, restarts and backups stay silent; messages that come together are joined, and kept while the network is down | [`incidents.js`](server/notifications/incidents.js), [`outbox.js`](server/notifications/outbox.js) |
-| One machine in detail | A page per VM with its own URL: configuration, actions and CPU, memory, network and disk history. Charts show gaps where there is no data, work from the keyboard and have a table view | [`VmPage.tsx`](src/components/VmPage/VmPage.tsx), [`LineChart.tsx`](src/components/VmPage/LineChart.tsx) |
-| Keyboard, mouse and context menus | Roving focus that follows the VM, not the row position, when a live sort reorders the list: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Ctrl+click and Shift+click, Shift+F10 or the Menu key for the context menu. Key handling is a pure function from a key press to a command | [`gridNavigation.ts`](src/components/VmTable/gridNavigation.ts), [`useGridFocus.ts`](src/components/VmTable/useGridFocus.ts), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
-| A demo that needs a backend | The mock API knows nothing about HTTP or sockets. A Node adapter serves it over `http` and `ws`; a Web Worker adapter serves the same code to the static build through `fetch`- and `WebSocket`-shaped objects, so the app has no demo branches | [`mockApi.js`](server/mockApi.js), [`transport.ts`](src/api/transport.ts), [`workerTransport.ts`](src/demo/workerTransport.ts) |
-| A data source that goes away while the socket is fine | The server keeps the last inventory and reports the source as unreachable; the UI says how old the data is. Guests of an offline node are "Unknown", not "Powered off" | [`proxmoxApi.js`](server/proxmox/proxmoxApi.js), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
-| Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races; unit tests for keyboard commands, filters and menu rules; Playwright for what only a browser shows: focus, dialogs, login, reconnects | `*.test.ts`, [`e2e`](e2e) |
-
-The status bar at the bottom shows events, store updates and row renders per second. Toggle **Batch events per frame** to compare: without batching every event becomes a store update; with it there is at most one per frame, however many events arrive. Thanks to per-row subscriptions the page stays responsive either way.
-
-The **Simulate** links in the status bar break things on purpose:
-
-- **disconnect** closes the socket on the server: watch the reconnect, the "inventory may be out of date" alert and the snapshot resync;
-- **stalled connection** keeps the socket open but stops sending anything, including pongs: the heartbeat notices within a few seconds;
-- **lost events** silently skips 25 events: the sequence check notices the gap and reloads the snapshot (see "Gap resyncs").
-
-## Interface
-
-The layout follows the conventions of virtualization management consoles, so it feels familiar to the people who use them every day: an inventory tree (clusters and nodes with VM counts and error markers), a dense data grid with a selection toolbar (Power on / Shut down / Restart) and a right-click menu instead of per-row buttons, VM states as icon plus label, a collapsible **Recent tasks** panel, and full-width application alerts. Light and dark themes follow the system setting.
+VMDeck is an independent project, not affiliated with Proxmox Server Solutions GmbH.
 
 ## Connect to Proxmox VE
 
@@ -59,7 +30,7 @@ docker compose run --rm dashboard node server/auth/cli.js add anna --role operat
 docker compose up -d
 ```
 
-`compose.yaml` takes the released image for amd64 and arm64, and builds it from the source if there is no release yet. Only `compose.yaml` and `.env` are needed on the server. Users and the audit log are kept in a volume. `DASHBOARD_VERSION=0.2.0` in `.env` pins a version; to update, run `docker compose pull && docker compose up -d`. For a self-signed Proxmox, mount its CA certificate as shown in `compose.yaml`. The dashboard listens on localhost only, see [Users and roles](#users-and-roles) before opening it to a network.
+`compose.yaml` takes the released image for amd64 and arm64, and builds it from the source if there is no release yet. Only `compose.yaml` and `.env` are needed on the server. Users and the audit log are kept in a volume. `DASHBOARD_VERSION` in `.env` pins a version; to update, run `docker compose pull && docker compose up -d`. For a self-signed Proxmox, mount its CA certificate as shown in `compose.yaml`. The dashboard listens on localhost only, see [Users and roles](#users-and-roles) before opening it to a network.
 
 Or without Docker:
 
@@ -156,7 +127,68 @@ Messages contain names of guests, nodes and users and the errors Proxmox reports
 
 Limitations: IP addresses of virtual machines need the QEMU guest agent and the `VM.GuestAgent.Audit` privilege.
 
-## Run it
+## Interface
+
+The layout follows the conventions of virtualization management consoles, so it feels familiar to the people who use them every day: an inventory tree (clusters and nodes with VM counts and error markers), a dense data grid with a selection toolbar (Power on / Shut down / Restart) and a right-click menu instead of per-row buttons, VM states as icon plus label, a collapsible **Recent tasks** panel, and full-width application alerts. Light and dark themes follow the system setting.
+
+## How it works
+
+The data changes on its own, operations take minutes, and a stale "Running" can lead an administrator to the wrong decision. The interface stays responsive with 10,000 machines and hundreds of updates per second. These are the problems behind that and how they are solved.
+
+| Problem | Pattern | Where |
+| --- | --- | --- |
+| One socket per page, double reconnects, zombie timers | A single framework-agnostic socket client: exponential backoff with jitter, reconnect only from `close` | [`socketClient.ts`](src/realtime/socketClient.ts) |
+| A half-open connection that looks fine but delivers nothing | Heartbeat: if nothing arrives within a timeout after a ping, the client drops the socket and reconnects | [`socketClient.ts`](src/realtime/socketClient.ts) |
+| Hundreds of events per second → hundreds of renders | Buffer events and flush on the next frame or after 100 ms, whichever comes first (frames are throttled in covered windows); coalesce updates of the same VM | [`eventBuffer.ts`](src/realtime/eventBuffer.ts), [`events.ts`](src/realtime/events.ts) |
+| Events lost between "load the list" and "subscribe" | Subscribe first, load the snapshot on every (re)connect, replay buffered events newer than the snapshot by sequence number | [`vmsSlice.ts`](src/store/vmsSlice.ts), [`useRealtime.ts`](src/realtime/useRealtime.ts) |
+| Events lost on a live connection | Every event carries a `seq`; a jump means something was lost, and the client reloads the snapshot | [`sequence.ts`](src/realtime/sequence.ts), [`resync.ts`](src/store/resync.ts) |
+| A table with 10,000 live rows re-rendering on every update | Each row subscribes to its own VM by id. The list the table sorts is rebuilt only when order-relevant fields change (state, a new snapshot), or once per second when sorting by a live metric | [`useVmList.ts`](src/hooks/useVmList.ts), [`VmRow.tsx`](src/components/VmTable/VmRow.tsx), [`vmsSlice.ts`](src/store/vmsSlice.ts) |
+| Rendering 10,000 rows | Headless TanStack Table for sorting, TanStack Virtual for windowing, sticky header via `scrollMargin` | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx) |
+| Bulk actions on things the user cannot see | Actions apply only to selected rows that are visible; changing the inventory scope clears the selection; menu items are enabled only for states that allow the action | [`VmTable.tsx`](src/components/VmTable/VmTable.tsx), [`vmMenuItems.ts`](src/components/VmTable/vmMenuItems.ts) |
+| Actions that are easy to trigger by mistake | Shutting down, restarting and every bulk action ask first and name the machines; only machines in a suitable state are sent, and the server checks again | [`actionPlan.ts`](src/components/VmTable/actionPlan.ts), [`ConfirmActionDialog.tsx`](src/components/VmTable/ConfirmActionDialog.tsx) |
+| Long-running operations | Operations are tasks with progress; the UI shows "Queued…" and transitional states instead of optimistic results. A task event that arrives before the HTTP response is never overwritten by it, and a resync replaces the task list, so tasks that finished while offline do not stay "running" | [`tasksSlice.ts`](src/store/tasksSlice.ts), [`TasksPanel.tsx`](src/components/TasksPanel.tsx) |
+| Sharing what you see | Scope, sorting, state and tag filters and search live in the URL; inventory navigation adds history entries, so Back works | [`viewState.ts`](src/viewState.ts), [`useViewState.ts`](src/hooks/useViewState.ts) |
+| A snapshot request that fails | Retried automatically; if it still fails, an alert says the inventory may be out of date and offers a retry | [`requestJson.ts`](src/api/requestJson.ts), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
+| Finding machines by tag | Proxmox tags are part of the live inventory. Clicking a tag filters the list, the filter shows how many machines of the current scope have each tag, and the search looks in tags too | [`TagList.tsx`](src/components/TagList.tsx), [`tagOptions.ts`](src/components/VmTable/tagOptions.ts) |
+| Alerts worth reading | A stopped guest is reported only after a check against the task log, so planned shutdowns, restarts and backups stay silent; messages that come together are joined, and kept while the network is down | [`incidents.js`](server/notifications/incidents.js), [`outbox.js`](server/notifications/outbox.js) |
+| One machine in detail | A page per VM with its own URL: configuration, actions and CPU, memory, network and disk history. Charts show gaps where there is no data, work from the keyboard and have a table view | [`VmPage.tsx`](src/components/VmPage/VmPage.tsx), [`LineChart.tsx`](src/components/VmPage/LineChart.tsx) |
+| Keyboard, mouse and context menus | Roving focus that follows the VM, not the row position, when a live sort reorders the list: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Ctrl+click and Shift+click, Shift+F10 or the Menu key for the context menu. Key handling is a pure function from a key press to a command | [`gridNavigation.ts`](src/components/VmTable/gridNavigation.ts), [`useGridFocus.ts`](src/components/VmTable/useGridFocus.ts), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
+| A demo that needs a backend | The mock API knows nothing about HTTP or sockets. A Node adapter serves it over `http` and `ws`; a Web Worker adapter serves the same code to the static build through `fetch`- and `WebSocket`-shaped objects, so the app has no demo branches | [`mockApi.js`](server/mockApi.js), [`transport.ts`](src/api/transport.ts), [`workerTransport.ts`](src/demo/workerTransport.ts) |
+| A data source that goes away while the socket is fine | The server keeps the last inventory and reports the source as unreachable; the UI says how old the data is. Guests of an offline node are "Unknown", not "Powered off" | [`proxmoxApi.js`](server/proxmox/proxmoxApi.js), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
+| Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races; unit tests for keyboard commands, filters and menu rules; Playwright for what only a browser shows: focus, dialogs, login, reconnects | `*.test.ts`, [`e2e`](e2e) |
+
+The status bar at the bottom shows events, store updates and row renders per second. Toggle **Batch events per frame** to compare: without batching every event becomes a store update; with it there is at most one per frame, however many events arrive. Thanks to per-row subscriptions the page stays responsive either way.
+
+The **Simulate** links in the status bar break things on purpose:
+
+- **disconnect** closes the socket on the server: watch the reconnect, the "inventory may be out of date" alert and the snapshot resync;
+- **stalled connection** keeps the socket open but stops sending anything, including pongs: the heartbeat notices within a few seconds;
+- **lost events** silently skips 25 events: the sequence check notices the gap and reloads the snapshot (see "Gap resyncs").
+
+## Architecture
+
+```
+mock API (server/mockApi.js), served by Node (http + ws) or by a Web Worker in the demo build
+  ├─ GET  /api/session        who is signed in; POST /api/login, /api/logout
+  ├─ GET  /api/vms            snapshot { items, seq, backend, source }
+  ├─ GET  /api/vms/:id/details, /api/vms/:id/metrics/hour|day|week
+  ├─ GET  /api/tasks          active and recent tasks
+  ├─ POST /api/actions        { action, vmIds } → tasks
+  └─ WS   /ws                 { type, seq, payload } events: vm.created, vm.updated, vm.deleted, task.updated, source.updated
+
+Proxmox backend (server/proxmox), same interface: poll ──► map ──► diff ──► events
+
+browser
+  socketClient ──► eventBuffer (per frame, coalesced) ──► one Redux action per flush
+       │                                                        │
+       └─ on every open: fetch snapshot + tasks ──► vmsSlice: replay events with seq > snapshot.seq
+                                                                 │
+                                         VmTable (TanStack Table + Virtual) ◄─┘
+```
+
+Every server event carries a monotonically increasing `seq`. The snapshot reports the `seq` it was taken at, so the client can tell which events are already included in it.
+
+## Development
 
 Requires Node.js 22.13+ or 24+ (see `.nvmrc`).
 
@@ -190,33 +222,10 @@ Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`
 To try the simulation in a container:
 
 ```bash
-docker build -t vm-dashboard . && docker run --rm -p 127.0.0.1:4000:4000 vm-dashboard
+docker build -t vmdeck . && docker run --rm -p 127.0.0.1:4000:4000 vmdeck
 ```
 
 A release is a tag on `main` that matches the version in `package.json`, for example `v0.2.0`: GitHub Actions runs all checks, publishes the image and creates the release. `scripts/smoke-image.sh` checks the image itself.
-
-## Architecture
-
-```
-mock API (server/mockApi.js), served by Node (http + ws) or by a Web Worker in the demo build
-  ├─ GET  /api/session        who is signed in; POST /api/login, /api/logout
-  ├─ GET  /api/vms            snapshot { items, seq, backend, source }
-  ├─ GET  /api/vms/:id/details, /api/vms/:id/metrics/hour|day|week
-  ├─ GET  /api/tasks          active and recent tasks
-  ├─ POST /api/actions        { action, vmIds } → tasks
-  └─ WS   /ws                 { type, seq, payload } events: vm.created, vm.updated, vm.deleted, task.updated, source.updated
-
-Proxmox backend (server/proxmox), same interface: poll ──► map ──► diff ──► events
-
-browser
-  socketClient ──► eventBuffer (per frame, coalesced) ──► one Redux action per flush
-       │                                                        │
-       └─ on every open: fetch snapshot + tasks ──► vmsSlice: replay events with seq > snapshot.seq
-                                                                 │
-                                         VmTable (TanStack Table + Virtual) ◄─┘
-```
-
-Every server event carries a monotonically increasing `seq`. The snapshot reports the `seq` it was taken at, so the client can tell which events are already included in it.
 
 ## Stack
 

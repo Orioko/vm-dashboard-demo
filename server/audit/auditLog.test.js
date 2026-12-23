@@ -8,7 +8,7 @@ import { openAuditLog } from './auditLog.js';
 
 let directory;
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), 'vm-dashboard-audit-'));
+  directory = mkdtempSync(path.join(tmpdir(), 'vmdeck-audit-'));
 });
 afterEach(() => rmSync(directory, { recursive: true, force: true }));
 
