@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useNow } from '../../hooks/useNow';
 import { useRemote } from '../../hooks/useRemote';
 import type { Vm, VmDetails } from '../../types';
+import { TagList } from '../TagList';
 import { formatCores, formatDateTime, formatMemory, formatUptime } from './format';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -14,7 +15,13 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function VmFacts({ vm, vmPath }: { vm: Vm; vmPath: string }) {
+interface VmFactsProps {
+  vm: Vm;
+  vmPath: string;
+  onTagSelect: (tag: string) => void;
+}
+
+export function VmFacts({ vm, vmPath, onTagSelect }: VmFactsProps) {
   const { data, error } = useRemote<VmDetails>(`${vmPath}/details`, { refreshMs: 60_000, refreshKey: vm.status });
   const now = useNow(30_000);
   const pending = error ? '—' : '…';
@@ -67,7 +74,9 @@ export function VmFacts({ vm, vmPath }: { vm: Vm; vmPath: string }) {
           ))}
         </Fact>
         <Fact label="Starts with the node">{data ? (data.startOnBoot ? 'Yes' : 'No') : pending}</Fact>
-        <Fact label="Tags">{data ? data.tags.join(', ') || '—' : pending}</Fact>
+        <Fact label="Tags">
+          <TagList tags={vm.tags} onSelect={onTagSelect} />
+        </Fact>
       </dl>
       {data?.description && <p className="vm-page__description">{data.description}</p>}
     </section>

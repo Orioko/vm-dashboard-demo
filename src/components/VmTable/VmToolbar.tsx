@@ -1,5 +1,6 @@
 import type { VmAction } from '../../types';
 import { STATE_FILTERS, type StateFilter } from '../../viewState';
+import type { TagOption } from './tagOptions';
 import { VM_ACTIONS } from './vmActions';
 
 const STATE_FILTER_LABELS: Record<StateFilter, string> = {
@@ -15,9 +16,12 @@ interface VmToolbarProps {
   readOnly: boolean;
   isActionAvailable: (action: VmAction) => boolean;
   stateFilter: StateFilter;
+  tag: string | null;
+  tagOptions: TagOption[];
   query: string;
   onAction: (action: VmAction) => void;
   onStateFilterChange: (stateFilter: StateFilter) => void;
+  onTagChange: (tag: string | null) => void;
   onQueryChange: (query: string) => void;
 }
 
@@ -25,9 +29,12 @@ export function VmToolbar({
   readOnly,
   isActionAvailable,
   stateFilter,
+  tag,
+  tagOptions,
   query,
   onAction,
   onStateFilterChange,
+  onTagChange,
   onQueryChange,
 }: VmToolbarProps) {
   return (
@@ -61,11 +68,26 @@ export function VmToolbar({
             </option>
           ))}
         </select>
+        {tagOptions.length > 0 && (
+          <select
+            className="field field--tag"
+            aria-label="Filter by tag"
+            value={tag ?? ''}
+            onChange={(event) => onTagChange(event.target.value || null)}
+          >
+            <option value="">All tags</option>
+            {tagOptions.map((option) => (
+              <option key={option.tag} value={option.tag}>
+                {option.tag} ({option.count})
+              </option>
+            ))}
+          </select>
+        )}
         <input
           type="search"
           className="field field--search"
-          placeholder="Filter by name, node or IP"
-          aria-label="Filter by name, node or IP address"
+          placeholder="Filter by name, node, IP or tag"
+          aria-label="Filter by name, node, IP address or tag"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
         />

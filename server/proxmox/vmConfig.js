@@ -45,7 +45,6 @@ export function toVmDetails(guest, config, now) {
     // Right after a start Proxmox still reports an uptime of zero.
     startedAt: guest.uptime > 0 || guest.status === 'running' ? now - (guest.uptime ?? 0) * 1000 : null,
     startOnBoot: Number(config.onboot ?? 0) === 1,
-    tags: (guest.tags ?? '').split(/[;, ]+/).filter(Boolean),
     description: config.description?.trim() || null,
     disks: readDisks(guest.type, config),
     networks: readNetworks(config),

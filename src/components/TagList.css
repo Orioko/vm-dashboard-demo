@@ -1,0 +1,33 @@
+.tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tag {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--panel-alt);
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.tag:hover,
+.tag--active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.tags__more {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}

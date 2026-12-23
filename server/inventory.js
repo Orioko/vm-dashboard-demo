@@ -13,6 +13,17 @@ const MEMORY_SIZES_MB = [2048, 4096, 8192, 16384, 32768];
 const NODE_COUNT = 64;
 const NODES_PER_CLUSTER = 32;
 
+// Derived from the number, not from `random`, so that the rest of the generated inventory does not depend on tags.
+function tagsFor(index) {
+  if (index % 9 === 0) return [];
+  const environment = ['production', 'production', 'staging', 'production', 'testing'][index % 5];
+  const tags = [environment];
+  if (index % 4 === 0) tags.push('backup');
+  if (index % 7 === 0) tags.push('monitored');
+  if (environment === 'production' && index % 11 === 0) tags.push('critical');
+  return tags.sort();
+}
+
 export function createInventory(count, random) {
   const pick = createPicker(random);
   const vms = new Map();
@@ -32,6 +43,7 @@ export function createInventory(count, random) {
       host: `node-${String(nodeIndex + 1).padStart(2, '0')}`,
       ipAddress: `10.${10 + clusterIndex}.${Math.floor(i / 250)}.${(i % 250) + 2}`,
       os: pick(OPERATING_SYSTEMS),
+      tags: tagsFor(i),
       status,
       cpuUsage: running ? Math.round(random() * 100) : 0,
       memoryMb: pick(MEMORY_SIZES_MB),

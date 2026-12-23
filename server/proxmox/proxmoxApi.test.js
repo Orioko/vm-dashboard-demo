@@ -67,6 +67,24 @@ describe('Proxmox backend', () => {
     expect((await snapshot()).seq).toBe(events[2].seq);
   });
 
+  it('streams tags only when they change', async () => {
+    const poll = async (tags) => {
+      proxmox.state.resources = [guest(100, { tags })];
+      await api.poll();
+    };
+    await poll('prod;web');
+    await vi.waitFor(async () => {
+      await poll('prod;web');
+      expect((await snapshot()).items[0].os).toBe('Linux');
+    });
+    events.length = 0;
+
+    await poll('prod;web');
+    expect(events).toEqual([]);
+    await poll('prod');
+    expect(events[0].payload.changes).toEqual({ tags: ['prod'], updatedAt: expect.any(Number) });
+  });
+
   it('keeps the last inventory and reports the source when Proxmox stops answering', async () => {
     await api.poll();
     proxmox.state.failing = true;

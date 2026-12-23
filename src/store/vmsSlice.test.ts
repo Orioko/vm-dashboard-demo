@@ -11,6 +11,7 @@ const vm = (id: string, cpuUsage: number): Vm => ({
   host: 'node-01',
   ipAddress: '10.10.0.2',
   os: 'Debian 12',
+  tags: [],
   status: 'running',
   cpuUsage,
   memoryMb: 4096,

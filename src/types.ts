@@ -7,6 +7,7 @@ export interface Vm {
   host: string;
   ipAddress: string | null;
   os: string | null;
+  tags: string[];
   status: VmStatus;
   cpuUsage: number;
   memoryMb: number;
@@ -38,7 +39,6 @@ export interface VmDetails {
   cpuCount: number | null;
   startedAt: number | null;
   startOnBoot: boolean;
-  tags: string[];
   description: string | null;
   disks: { name: string; storage: string | null; size: string | null }[];
   networks: { name: string; bridge: string | null; macAddress: string | null }[];

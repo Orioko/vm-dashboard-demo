@@ -1,6 +1,15 @@
 import type { InventoryScope, VmStatus } from './types';
 
-export const SORTABLE_COLUMNS = ['name', 'status', 'host', 'ipAddress', 'os', 'cpuUsage', 'memoryUsage'] as const;
+export const SORTABLE_COLUMNS = [
+  'name',
+  'status',
+  'host',
+  'ipAddress',
+  'os',
+  'tags',
+  'cpuUsage',
+  'memoryUsage',
+] as const;
 export type SortableColumn = (typeof SORTABLE_COLUMNS)[number];
 
 type StateFilterValue = 'all' | VmStatus;
@@ -19,6 +28,7 @@ export interface ViewState {
   scope: InventoryScope;
   sort: { id: SortableColumn; desc: boolean };
   stateFilter: StateFilter;
+  tag: string | null;
   query: string;
   vmId: string | null;
 }
@@ -27,11 +37,13 @@ export const DEFAULT_VIEW: ViewState = {
   scope: { kind: 'all' },
   sort: { id: 'name', desc: false },
   stateFilter: 'all',
+  tag: null,
   query: '',
   vmId: null,
 };
 
 const NAME_PATTERN = /^[\w.-]+$/;
+const TAG_PATTERN = /^\w[\w+.-]{0,99}$/;
 const VM_ID_PATTERN = /^[\w-]+(?:\/[\w-]+)?$/;
 
 const isOneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
@@ -64,12 +76,14 @@ function parseSort(value: string | null): ViewState['sort'] {
 export function parseViewState(search: string): ViewState {
   const params = new URLSearchParams(search);
   const state = params.get('state');
+  const tag = params.get('tag');
   const vmId = params.get('vm');
 
   return {
     scope: parseScope(params.get('scope')),
     sort: parseSort(params.get('sort')),
     stateFilter: isOneOf(STATE_FILTERS, state) ? state : DEFAULT_VIEW.stateFilter,
+    tag: tag !== null && TAG_PATTERN.test(tag) ? tag : null,
     query: params.get('q')?.slice(0, 100) ?? '',
     vmId: vmId !== null && VM_ID_PATTERN.test(vmId) ? vmId : null,
   };
@@ -84,6 +98,7 @@ export function serializeViewState(view: ViewState): string {
     params.set('sort', `${view.sort.desc ? '-' : ''}${view.sort.id}`);
   }
   if (view.stateFilter !== DEFAULT_VIEW.stateFilter) params.set('state', view.stateFilter);
+  if (view.tag) params.set('tag', view.tag);
   if (view.query) params.set('q', view.query);
   if (view.vmId) params.set('vm', view.vmId);
 

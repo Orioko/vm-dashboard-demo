@@ -30,6 +30,10 @@
   border-radius: 2px;
 }
 
+.field--tag {
+  max-width: 200px;
+}
+
 .field--search {
   width: 220px;
   max-width: 100%;

@@ -42,12 +42,8 @@ describe('VM details', () => {
   });
 
   it('does not pass secrets on', () => {
-    const details = toVmDetails(
-      guest(1, { uptime: 60, tags: 'web;prod' }),
-      { cipassword: 'x1y2z3', sshkeys: 'k1' },
-      100_000,
-    );
-    expect(details).toMatchObject({ startedAt: 40_000, tags: ['web', 'prod'], startOnBoot: false });
+    const details = toVmDetails(guest(1, { uptime: 60 }), { cipassword: 'x1y2z3', sshkeys: 'k1' }, 100_000);
+    expect(details).toMatchObject({ startedAt: 40_000, startOnBoot: false });
     expect(JSON.stringify(details)).not.toMatch(/x1y2z3|k1/);
   });
 });
