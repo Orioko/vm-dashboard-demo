@@ -1,6 +1,6 @@
 {
   "name": "vm-dashboard-demo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Real-time admin UI for thousands of virtual machines: WebSocket events, batching, snapshot/stream reconciliation and a virtualized table in React.",
   "private": true,
   "type": "module",
