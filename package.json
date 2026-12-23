@@ -1,7 +1,7 @@
 {
-  "name": "vm-dashboard-demo",
+  "name": "vmdeck",
   "version": "0.2.0",
-  "description": "Real-time admin UI for thousands of virtual machines: WebSocket events, batching, snapshot/stream reconciliation and a virtualized table in React.",
+  "description": "A fast self-hosted dashboard for Proxmox VE: live state, load graphs, power actions with an audit log and Telegram alerts.",
   "private": true,
   "type": "module",
   "license": "MIT",

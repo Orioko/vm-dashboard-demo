@@ -42,7 +42,7 @@ export default defineConfig({
         `npx vite preview --mode demo --outDir dist-demo --host 127.0.0.1 --port ${DEMO_PORT} --strictPort`,
         DEMO_PORT,
       ),
-      url: `http://127.0.0.1:${DEMO_PORT}/vm-dashboard-demo/`,
+      url: `http://127.0.0.1:${DEMO_PORT}/vmdeck/`,
     },
   ],
 });

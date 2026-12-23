@@ -56,7 +56,7 @@ jobs:
         with:
           context: .
           load: true
-          tags: ghcr.io/orioko/vm-dashboard-demo:smoke
+          tags: ghcr.io/orioko/vmdeck:smoke
           cache-from: type=gha,scope=${{ runner.arch }}
           cache-to: type=gha,mode=max,scope=${{ runner.arch }}
       - run: bash scripts/smoke-image.sh smoke

@@ -14,7 +14,7 @@ export function Masthead() {
   return (
     <header className="masthead">
       <Logo className="masthead__logo" />
-      <span className="masthead__title">VM Dashboard</span>
+      <span className="masthead__title">VMDeck</span>
       {backendName && (
         <>
           <span className="masthead__divider" aria-hidden />

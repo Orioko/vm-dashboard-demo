@@ -4,7 +4,7 @@ set -euo pipefail
 
 export DASHBOARD_VERSION=${1:?usage: scripts/smoke-image.sh <version>}
 export COMPOSE_PROJECT_NAME=dashboard-smoke
-image="ghcr.io/orioko/vm-dashboard-demo:$DASHBOARD_VERSION"
+image="ghcr.io/orioko/vmdeck:$DASHBOARD_VERSION"
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 simulation=dashboard-smoke-simulation

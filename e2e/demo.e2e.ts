@@ -6,7 +6,7 @@ test('the static demo runs without a server', async ({ page }) => {
     if (new URL(request.url()).pathname.includes('/api/')) apiRequests.push(request.url());
   });
 
-  await page.goto('/vm-dashboard-demo/');
+  await page.goto('/vmdeck/');
   await expect(page.getByText('10,000 items', { exact: true })).toBeVisible();
   await dataRows(page).first().locator('.grid__open').click();
   await expect(page.getByRole('region', { name: 'CPU usage' })).toBeVisible();

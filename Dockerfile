@@ -7,7 +7,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev && mkdir /data
 
 FROM node:24-alpine
-LABEL org.opencontainers.image.source=https://github.com/Orioko/vm-dashboard-demo
+LABEL org.opencontainers.image.source=https://github.com/Orioko/vmdeck
 LABEL org.opencontainers.image.licenses=MIT
 ENV NODE_ENV=production HOST=0.0.0.0 API_PORT=4000
 WORKDIR /app

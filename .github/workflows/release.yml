@@ -44,7 +44,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/orioko/vm-dashboard-demo
+          images: ghcr.io/orioko/vmdeck
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
