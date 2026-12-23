@@ -3,6 +3,7 @@ import './TasksPanel.css';
 import { useState } from 'react';
 
 import { useAppSelector } from '../store';
+import { selectReadOnly } from '../store/permissions';
 import { selectAllTasks } from '../store/tasksSlice';
 import type { Task } from '../types';
 import { AlertIcon, CheckIcon, ChevronIcon, ErrorIcon, SpinnerIcon } from './Icons';
@@ -72,7 +73,7 @@ function TaskStatus({ task }: { task: Task }) {
 export function TasksPanel() {
   const [expanded, setExpanded] = useState(true);
   const tasks = useAppSelector(selectAllTasks);
-  const readOnly = useAppSelector((state) => state.vms.backend?.readOnly ?? false);
+  const readOnly = useAppSelector(selectReadOnly);
   const running = tasks.filter((task) => task.status === 'running').length;
   const failed = tasks.filter((task) => task.status === 'failed').length;
 

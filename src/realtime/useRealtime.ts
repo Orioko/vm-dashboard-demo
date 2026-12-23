@@ -5,6 +5,7 @@ import { metrics } from '../metrics';
 import { useAppDispatch } from '../store';
 import { connectionStatusChanged } from '../store/connectionSlice';
 import { resync } from '../store/resync';
+import { fetchSession } from '../store/sessionSlice';
 import { createEventBuffer } from './eventBuffer';
 import { eventsReceived, getEventKey, isRealtimeEvent, mergeEvents, type RealtimeEvent } from './events';
 import { createSequenceTracker } from './sequence';
@@ -52,7 +53,11 @@ export function useRealtime({ batching }: { batching: boolean }) {
         sequence.reset();
         dispatch(resync('connected'));
       },
-      onStatusChange: (status) => dispatch(connectionStatusChanged(status)),
+      onStatusChange: (status) => {
+        dispatch(connectionStatusChanged(status));
+        // The browser does not say why a socket was refused, so ask whether the session is still valid.
+        if (status === 'reconnecting') dispatch(fetchSession());
+      },
     });
 
     client.connect();

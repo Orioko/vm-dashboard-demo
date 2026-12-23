@@ -30,4 +30,11 @@ export async function withRetry<T>(run: () => Promise<T>, delaysMs: readonly num
 export const requestJson = async <T>(path: string, init?: RequestInit) =>
   readJsonResponse<T>(await transport.fetch(path, init));
 
+export const postJson = <T>(path: string, body: unknown) =>
+  requestJson<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
 export const loadJson = <T>(path: string) => withRetry(() => requestJson<T>(path));

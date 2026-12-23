@@ -84,6 +84,7 @@ export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
       const backend = { name: clusterName ?? 'Proxmox VE', readOnly: true, simulation: false };
       return json(200, { items: [...vms.values()], seq: hub.currentSeq(), backend, source });
     }
+    if (method === 'GET' && pathname === '/api/session') return json(200, { authRequired: false, user: null });
     if (method === 'GET' && pathname === '/api/tasks') {
       return json(200, { items: [...tasks.values()], seq: hub.currentSeq() });
     }

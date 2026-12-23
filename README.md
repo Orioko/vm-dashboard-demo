@@ -48,10 +48,11 @@ The server can read a real Proxmox VE cluster instead of the simulation. It poll
 
 1. Create a user and an API token with the `PVEAuditor` role on `/`. With privilege separation enabled, the token needs its own permission entry.
 2. Copy `.env.example` to `.env` and fill in the URL and the token.
-3. Start the dashboard and open http://localhost:4000:
+3. Add a user, start the dashboard and open http://localhost:4000:
 
 ```bash
-docker compose up --build
+docker compose run --build --rm dashboard node server/auth/cli.js add anna --role operator
+docker compose up
 ```
 
 Or without Docker:
@@ -59,6 +60,7 @@ Or without Docker:
 ```bash
 npm install
 npm run build
+npm run users -- add anna --role operator
 node --env-file=.env server/index.js
 ```
 
@@ -72,7 +74,26 @@ node --env-file=.env server/index.js
 | `PROXMOX_POLL_INTERVAL_MS` | `5000` | Pause between polls |
 | `HOST` | `127.0.0.1` | Address to listen on |
 
-**There is no login yet.** Anyone who can open the page sees the inventory, so the server listens on localhost only. Do not expose it to a network without an authenticating reverse proxy.
+### Users and roles
+
+Users live in the file named by `AUTH_USERS_FILE`; passwords are stored as scrypt hashes. A `viewer` can only look, an `operator` can also run actions (today only in the simulation, because the Proxmox connection is read-only).
+
+```bash
+npm run users -- list
+npm run users -- add bob --role viewer   # also changes the password or role
+npm run users -- remove bob
+```
+
+Changes apply without a restart: a removed user, or one whose password changed, is signed out within seconds. Sessions are kept in memory, so a server restart signs everyone out.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `AUTH_USERS_FILE` | | Turns the login on |
+| `AUTH_SESSION_HOURS` | `12` | How long a session lasts |
+| `AUTH_COOKIE_SECURE` | | `1` always marks the cookie as `Secure`. Not needed behind a proxy that sends `X-Forwarded-Proto` |
+| `AUTH_DISABLED` | | `1` allows a real inventory on a network address without this login, when a reverse proxy authenticates users |
+
+The server speaks plain HTTP. To open it to a network, put it behind a reverse proxy with HTTPS that passes the original `Host` header and WebSocket upgrades. Without a login, a server connected to Proxmox refuses to listen on anything but localhost.
 
 Limitations: IP addresses of virtual machines need the QEMU guest agent and the `VM.GuestAgent.Audit` privilege; a VM paused in memory is shown as powered on, because the cluster overview does not report it.
 
@@ -108,6 +129,7 @@ Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`
 
 ```
 mock API (server/mockApi.js), served by Node (http + ws) or by a Web Worker in the demo build
+  ├─ GET  /api/session        who is signed in; POST /api/login, /api/logout
   ├─ GET  /api/vms            snapshot { items, seq, backend, source }
   ├─ GET  /api/tasks          active and recent tasks
   ├─ POST /api/actions        { action, vmIds } → tasks

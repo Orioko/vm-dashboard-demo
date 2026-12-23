@@ -9,6 +9,7 @@ export function createBackend(env) {
     const tlsNote = config.insecureTls ? ', TLS certificate is NOT verified' : '';
     return {
       api: createProxmoxApi({ client: createProxmoxClient(config), pollIntervalMs: config.pollIntervalMs }),
+      simulation: false,
       description: `Proxmox VE at ${config.url.origin}, read-only${tlsNote}`,
     };
   }
@@ -18,6 +19,7 @@ export function createBackend(env) {
   const snapshotDelayMs = Number(env.SNAPSHOT_DELAY_MS ?? 300);
   return {
     api: createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs }),
+    simulation: true,
     description: `simulated inventory, ${vmCount} VMs, ~${eventsPerSecond} events/s`,
   };
 }
