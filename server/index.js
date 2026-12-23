@@ -1,24 +1,28 @@
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
 
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { createMockApi } from './mockApi.js';
+import { createBackend } from './createBackend.js';
+import { isSameOrigin } from './sameOrigin.js';
+import { createStaticFiles } from './staticFiles.js';
 
 const PORT = Number(process.env.API_PORT ?? 4000);
-const VM_COUNT = Number(process.env.VM_COUNT ?? 10_000);
-const EVENTS_PER_SECOND = Number(process.env.EVENTS_PER_SECOND ?? 500);
-const SNAPSHOT_DELAY_MS = Number(process.env.SNAPSHOT_DELAY_MS ?? 300);
+const HOST = process.env.HOST ?? '127.0.0.1';
+const MAX_BODY_BYTES = 1024 * 1024;
 
-const api = createMockApi({
-  vmCount: VM_COUNT,
-  eventsPerSecond: EVENTS_PER_SECOND,
-  snapshotDelayMs: SNAPSHOT_DELAY_MS,
-});
-const wss = new WebSocketServer({ noServer: true });
+const { api, description } = createBackend(process.env);
+const serveStatic = createStaticFiles(fileURLToPath(new URL('../dist', import.meta.url)));
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
 async function readJson(req) {
   const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(chunk);
+  }
 
   try {
     return JSON.parse(Buffer.concat(chunks).toString() || '{}');
@@ -29,23 +33,33 @@ async function readJson(req) {
 
 async function handleRequest(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
+
+  if (req.method === 'GET' && !pathname.startsWith('/api/')) {
+    const file = await serveStatic(pathname);
+    if (file) {
+      res.writeHead(200, file.headers);
+      res.end(file.body);
+      return;
+    }
+  }
+
   const body = req.method === 'POST' ? await readJson(req) : undefined;
   const response = await api.handle(req.method, pathname, body);
 
-  res.writeHead(response.status, { 'Content-Type': 'application/json' });
+  res.writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(response.body));
 }
 
 const server = http.createServer((req, res) => {
   handleRequest(req, res).catch((error) => {
     console.error(error);
-    res.writeHead(500, { 'Content-Type': 'application/json' });
+    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Internal server error' }));
   });
 });
 
 server.on('upgrade', (req, socket, head) => {
-  if (new URL(req.url, 'http://localhost').pathname !== '/ws') {
+  if (req.url !== '/ws' || !isSameOrigin(req.headers)) {
     socket.destroy();
     return;
   }
@@ -63,9 +77,12 @@ wss.on('connection', (ws) => {
 
   ws.on('message', (raw) => connection.receive(raw.toString()));
   ws.on('close', () => connection.disconnect());
+  ws.on('error', () => ws.terminate());
 });
 
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
+
 api.start();
-server.listen(PORT, () => {
-  console.log(`Mock API on http://localhost:${PORT}: ${VM_COUNT} VMs, ~${EVENTS_PER_SECOND} events/s`);
+server.listen(PORT, HOST, () => {
+  console.log(`VM Dashboard on http://${HOST}:${PORT}: ${description}`);
 });
