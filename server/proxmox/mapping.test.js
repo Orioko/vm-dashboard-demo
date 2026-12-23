@@ -17,6 +17,11 @@ describe('toVm', () => {
     expect(status({ status: 'stopped' })).toBe('stopped');
   });
 
+  it('shows a paused guest as suspended and keeps its memory usage', () => {
+    const vm = toVm(guest(1, { status: 'paused' }), { clusterName: 'lab' });
+    expect(vm).toMatchObject({ status: 'paused', cpuUsage: 0, memoryUsage: 25 });
+  });
+
   it('survives guests without a name or metrics', () => {
     const vm = toVm({ id: 'lxc/7', type: 'lxc', vmid: 7, node: 'pve1', status: 'running' }, { clusterName: 'lab' });
     expect(vm).toMatchObject({ name: 'lxc-7', cpuUsage: 0, memoryUsage: 0, ipAddress: null, os: null });
