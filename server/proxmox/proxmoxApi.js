@@ -1,21 +1,29 @@
+import { parseActionRequest } from '../actionRequest.js';
 import { createHub } from '../hub.js';
 import { json } from '../response.js';
 import { diffTasks, diffVms } from './diff.js';
 import { createGuestDetails } from './guestDetails.js';
-import { isGuest, toTask, toVm } from './mapping.js';
+import { isGuest, toTask, toVm, transitionsByVmid, withTransition } from './mapping.js';
 
 const TASKS_LIMIT = 200;
+const MAX_VMS_PER_ACTION = 100;
+const FAST_POLL_MS = 1000;
+const FAST_POLL_WINDOW_MS = 30_000;
 const STANDALONE_NAME = 'standalone';
 
-export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
+// Without `actions` the connection is read-only.
+export function createProxmoxApi({ client, pollIntervalMs, actions = null, now = Date.now }) {
   const hub = createHub();
   const details = createGuestDetails(client, now);
+  let guestsById = new Map();
   let vms = new Map();
   let tasks = new Map();
   let clusterName = null;
   let source = { status: 'connecting', error: null, lastSuccessAt: null };
   let timer;
   let running = false;
+  let lastPoll = Promise.resolve();
+  let fastPollUntil = 0;
 
   function setSource(status, error = null) {
     const changed = source.status !== status || source.error !== error;
@@ -30,17 +38,24 @@ export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
 
   function apply(resources, clusterTasks) {
     const guests = resources.filter(isGuest);
+    const transitions = transitionsByVmid(clusterTasks, now());
     const nextVms = new Map(
       guests.map((guest) => [
         guest.id,
-        toVm(guest, { clusterName: clusterName ?? STANDALONE_NAME, details: details.get(guest.id) }),
+        withTransition(
+          toVm(guest, { clusterName: clusterName ?? STANDALONE_NAME, details: details.get(guest.id) }),
+          transitions.get(String(guest.vmid)),
+        ),
       ]),
     );
     const guestsByVmid = new Map(guests.map((guest) => [String(guest.vmid), nextVms.get(guest.id)]));
-    const nextTasks = new Map(clusterTasks.map((task) => [task.upid, toTask(task, guestsByVmid)]));
+    const nextTasks = new Map(
+      clusterTasks.map((task) => [task.upid, toTask(task, guestsByVmid, actions?.initiatorOf(task.upid))]),
+    );
 
     const vmDiff = diffVms(vms, nextVms, now());
     const taskDiff = diffTasks(tasks, nextTasks, TASKS_LIMIT);
+    guestsById = new Map(guests.map((guest) => [guest.id, guest]));
     vms = vmDiff.vms;
     tasks = taskDiff.tasks;
     for (const event of [...vmDiff.events, ...taskDiff.events]) hub.emit(event);
@@ -48,7 +63,7 @@ export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
     return guests;
   }
 
-  async function poll() {
+  async function runPoll() {
     try {
       if (clusterName === null) await loadClusterName();
       const [resources, clusterTasks] = await Promise.all([
@@ -63,9 +78,43 @@ export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
     }
   }
 
+  // One at a time, so that a slow answer never overwrites a newer one.
+  function poll() {
+    lastPoll = lastPoll.then(runPoll);
+    return lastPoll;
+  }
+
   async function pollAndSchedule() {
+    clearTimeout(timer);
     await poll();
-    if (running) timer = setTimeout(pollAndSchedule, pollIntervalMs);
+    if (!running) return;
+    clearTimeout(timer);
+    timer = setTimeout(
+      pollAndSchedule,
+      now() < fastPollUntil ? Math.min(FAST_POLL_MS, pollIntervalMs) : pollIntervalMs,
+    );
+  }
+
+  async function runAction(body, user) {
+    if (!actions) return json(403, { error: 'This dashboard is connected in read-only mode' });
+    if (!user) return json(403, { error: 'Sign in to run actions' });
+
+    const request = parseActionRequest(body, MAX_VMS_PER_ACTION);
+    if (request.error) return json(400, { error: request.error });
+    if (source.status !== 'ok') return json(503, { error: 'Proxmox is not answering, nothing was changed' });
+
+    let result;
+    try {
+      const find = (vmId) => ({ guest: guestsById.get(vmId), vm: vms.get(vmId) });
+      result = await actions.run({ ...request, user: user.name, find });
+    } catch (error) {
+      console.error(`Could not write to the audit log: ${error.message}`);
+      return json(503, { error: 'The audit log cannot be written, nothing was changed' });
+    }
+
+    fastPollUntil = now() + FAST_POLL_WINDOW_MS;
+    if (running) void pollAndSchedule();
+    return json(202, result);
   }
 
   function start() {
@@ -79,9 +128,14 @@ export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
     clearTimeout(timer);
   }
 
-  async function handle(method, pathname) {
+  async function handle(method, pathname, body, user = null) {
     if (method === 'GET' && pathname === '/api/vms') {
-      const backend = { name: clusterName ?? 'Proxmox VE', readOnly: true, simulation: false };
+      const backend = {
+        name: clusterName ?? 'Proxmox VE',
+        readOnly: !actions,
+        simulation: false,
+        maxVmsPerAction: MAX_VMS_PER_ACTION,
+      };
       return json(200, { items: [...vms.values()], seq: hub.currentSeq(), backend, source });
     }
     if (method === 'GET' && pathname === '/api/session') return json(200, { authRequired: false, user: null });
@@ -89,7 +143,7 @@ export function createProxmoxApi({ client, pollIntervalMs, now = Date.now }) {
       return json(200, { items: [...tasks.values()], seq: hub.currentSeq() });
     }
     if (method === 'POST' && pathname === '/api/actions') {
-      return json(403, { error: 'This dashboard is connected in read-only mode' });
+      return runAction(body, user);
     }
     return json(404, { error: 'Not found' });
   }

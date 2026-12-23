@@ -55,7 +55,7 @@ export function createDashboardServer({ api, auth, serveStatic, sessionCheckMs =
 
     if (!session) return json(401, { error: 'Your session has ended, sign in again' });
     if (isPost && session.user.role !== 'operator') return json(403, { error: 'Your role does not allow this' });
-    return api.handle(req.method, pathname, body);
+    return api.handle(req.method, pathname, body, session.user);
   }
 
   async function handleRequest(req, res) {

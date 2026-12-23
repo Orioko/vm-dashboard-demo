@@ -9,6 +9,18 @@ function describeStatus(status) {
   return `Proxmox answered with HTTP ${status}`;
 }
 
+// Proxmox explains a refused command in the body or, for older versions, in the HTTP status line.
+function describeRefusal({ status, statusText, text }) {
+  if (status === 401) return describeStatus(status);
+  try {
+    const { message } = JSON.parse(text);
+    if (typeof message === 'string' && message.trim()) return message.trim();
+  } catch {
+    // Not JSON, so only the status line is left.
+  }
+  return statusText || describeStatus(status);
+}
+
 function describeFailure(error) {
   if (error.name === 'AbortError' || error.name === 'TimeoutError') return 'Proxmox did not answer in time';
   return `Cannot connect to Proxmox (${error.code ?? error.message})`;
@@ -17,42 +29,71 @@ function describeFailure(error) {
 export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls = false }) {
   const secure = url.protocol === 'https:';
   const { request, Agent } = secure ? https : http;
-  const agent = new Agent({ keepAlive: true, ...(secure && { ca, rejectUnauthorized: !insecureTls }) });
+  const tls = secure ? { ca, rejectUnauthorized: !insecureTls } : {};
+  const agent = new Agent({ keepAlive: true, ...tls });
+  // A kept-alive socket may be closed by the server just as a command is sent, leaving its outcome unknown.
+  const commandAgent = new Agent({ keepAlive: false, ...tls });
   const headers = { Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`, Accept: 'application/json' };
 
-  function send(path) {
+  function send(method, path) {
     return new Promise((resolve, reject) => {
       const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-      const req = request(new URL(`/api2/json${path}`, url), { agent, headers, signal }, async (res) => {
+      const options = { method, agent: method === 'GET' ? agent : commandAgent, headers, signal };
+      const req = request(new URL(`/api2/json${path}`, url), options, async (res) => {
         try {
           const chunks = [];
           for await (const chunk of res) chunks.push(chunk);
-          resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString() });
+          resolve({ status: res.statusCode, statusText: res.statusMessage, text: Buffer.concat(chunks).toString() });
         } catch (error) {
           reject(error);
         }
       });
-      req.on('error', reject);
+      req.on('error', (error) => reject(Object.assign(error, { staleSocket: req.reusedSocket })));
       req.end();
     });
   }
 
-  async function get(path) {
-    let response;
+  async function exchange(method, path) {
     try {
-      response = await send(path);
+      return await send(method, path).catch((error) => {
+        // Proxmox closes idle connections after a few seconds, sometimes just as the next request goes out.
+        if (method === 'GET' && error.staleSocket && error.code === 'ECONNRESET') return send(method, path);
+        throw error;
+      });
     } catch (error) {
       throw new Error(describeFailure(error), { cause: error });
     }
+  }
 
-    if (response.status !== 200) throw new Error(describeStatus(response.status));
-
+  function readData({ text }) {
     try {
-      return JSON.parse(response.text).data;
+      return JSON.parse(text).data;
     } catch (error) {
       throw new Error('Proxmox returned an invalid response', { cause: error });
     }
   }
 
-  return { get, close: () => agent.destroy() };
+  async function get(path) {
+    const response = await exchange('GET', path);
+    if (response.status !== 200) throw new Error(describeStatus(response.status));
+    return readData(response);
+  }
+
+  // Starts a Proxmox task and returns its id. `answered` on an error means that the command was refused;
+  // without it nobody knows whether the command was carried out.
+  async function post(path) {
+    const response = await exchange('POST', path);
+    if (response.status !== 200) throw Object.assign(new Error(describeRefusal(response)), { answered: true });
+
+    const taskId = readData(response);
+    if (typeof taskId !== 'string') throw new Error('Proxmox did not return a task');
+    return taskId;
+  }
+
+  function close() {
+    agent.destroy();
+    commandAgent.destroy();
+  }
+
+  return { get, post, close };
 }

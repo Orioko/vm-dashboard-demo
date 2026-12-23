@@ -9,10 +9,13 @@ function parseSessionHours(value) {
   return hours;
 }
 
-export function createAuthFromEnv(env, { host, simulation }) {
+export function createAuthFromEnv(env, { host, simulation, allowsActions = false }) {
   const file = env.AUTH_USERS_FILE;
 
   if (!file) {
+    if (allowsActions) {
+      throw new Error('PROXMOX_ALLOW_ACTIONS needs a login, so that every action has an author. Set AUTH_USERS_FILE.');
+    }
     if (simulation || LOOPBACK_HOSTS.has(host) || env.AUTH_DISABLED === '1') return null;
     throw new Error(
       `Refusing to show a real inventory on ${host} without a login. ` +

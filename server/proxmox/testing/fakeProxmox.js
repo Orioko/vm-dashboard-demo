@@ -35,6 +35,8 @@ export async function startFakeProxmox({ port = 0 } = {}) {
     failing: false,
     resources: [{ id: 'node/pve1', type: 'node', node: 'pve1', status: 'online' }, guest(100)],
     tasks: [],
+    commands: [],
+    refuse: null,
     responses: {
       '/cluster/status': [{ type: 'cluster', id: 'cluster', name: 'lab' }],
       '/nodes/pve1/qemu/100/config': { ostype: 'l26' },
@@ -61,6 +63,17 @@ export async function startFakeProxmox({ port = 0 } = {}) {
 
     if (req.headers.authorization !== `PVEAPIToken=${TOKEN_ID}=${TOKEN_SECRET}`) return send(401);
     if (state.failing) return send(503);
+
+    if (req.method === 'POST') {
+      const [, node, , vmid, command] = req.url.match(/nodes\/(\w+)\/(\w+)\/(\d+)\/status\/(\w+)$/);
+      state.commands.push(`${command} ${vmid}`);
+      if (state.refuse === 'drop') return req.destroy();
+      if (state.refuse) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ data: null, message: `${state.refuse}\n` }));
+      }
+      return send(200, `UPID:${node}:0001:0002:${state.commands.length}:qm${command}:${vmid}:${TOKEN_ID}:`);
+    }
 
     const data = answer(req.url.replace('/api2/json', ''));
     return data === undefined ? send(500) : send(200, data);

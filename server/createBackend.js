@@ -1,4 +1,6 @@
+import { openAuditLog } from './audit/auditLog.js';
 import { createMockApi } from './mockApi.js';
+import { createProxmoxActions } from './proxmox/actions.js';
 import { createProxmoxClient } from './proxmox/client.js';
 import { readProxmoxConfig } from './proxmox/config.js';
 import { createProxmoxApi } from './proxmox/proxmoxApi.js';
@@ -7,10 +9,15 @@ export function createBackend(env) {
   if (env.PROXMOX_URL) {
     const config = readProxmoxConfig(env);
     const tlsNote = config.insecureTls ? ', TLS certificate is NOT verified' : '';
+    const client = createProxmoxClient(config);
+    const auditFile = env.AUDIT_LOG_FILE ?? './data/audit.jsonl';
+    const actions = config.allowActions ? createProxmoxActions({ client, audit: openAuditLog(auditFile) }) : null;
+    const access = actions ? `actions allowed, audit log in ${auditFile}` : 'read-only';
     return {
-      api: createProxmoxApi({ client: createProxmoxClient(config), pollIntervalMs: config.pollIntervalMs }),
+      api: createProxmoxApi({ client, pollIntervalMs: config.pollIntervalMs, actions }),
       simulation: false,
-      description: `Proxmox VE at ${config.url.origin}, read-only${tlsNote}`,
+      allowsActions: config.allowActions,
+      description: `Proxmox VE at ${config.url.origin}, ${access}${tlsNote}`,
     };
   }
 
@@ -20,6 +27,7 @@ export function createBackend(env) {
   return {
     api: createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs }),
     simulation: true,
+    allowsActions: false,
     description: `simulated inventory, ${vmCount} VMs, ~${eventsPerSecond} events/s`,
   };
 }

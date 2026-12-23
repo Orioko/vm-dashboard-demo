@@ -1,3 +1,4 @@
+import { parseActionRequest } from './actionRequest.js';
 import { createHub } from './hub.js';
 import { createInventory } from './inventory.js';
 import { createRandom } from './random.js';
@@ -8,10 +9,9 @@ const TICK_MS = 100;
 const TASK_STEP_MS = 500;
 const MAX_VMS_PER_ACTION = 1000;
 const DROPPED_EVENTS_PER_REQUEST = 25;
-const ACTIONS = new Set(['start', 'stop', 'reboot']);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const BACKEND = { name: 'Demo inventory', readOnly: false, simulation: true };
+const BACKEND = { name: 'Demo inventory', readOnly: false, simulation: true, maxVmsPerAction: MAX_VMS_PER_ACTION };
 const SOURCE = { status: 'ok', error: null, lastSuccessAt: null };
 
 export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed = 42 }) {
@@ -33,7 +33,7 @@ export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed 
     timers.length = 0;
   }
 
-  async function handle(method, pathname, body) {
+  async function handle(method, pathname, body, user = null) {
     if (method === 'GET' && pathname === '/api/vms') {
       const items = [...vms.values()].map((vm) => ({ ...vm }));
       const snapshot = { items, seq: hub.currentSeq(), backend: BACKEND, source: SOURCE };
@@ -48,14 +48,9 @@ export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed 
     }
 
     if (method === 'POST' && pathname === '/api/actions') {
-      const valid = body && ACTIONS.has(body.action) && Array.isArray(body.vmIds) && body.vmIds.length > 0;
-      if (!valid) {
-        return json(400, { error: 'Expected { "action": "start" | "stop" | "reboot", "vmIds": string[] }' });
-      }
-      if (body.vmIds.length > MAX_VMS_PER_ACTION) {
-        return json(400, { error: `At most ${MAX_VMS_PER_ACTION} VMs per action` });
-      }
-      return json(202, simulation.startTasks(body.vmIds, body.action));
+      const { action, vmIds, error } = parseActionRequest(body, MAX_VMS_PER_ACTION);
+      if (error) return json(400, { error });
+      return json(202, simulation.startTasks(vmIds, action, user?.name ?? null));
     }
 
     if (method === 'POST' && pathname === '/api/debug/drop-connections') {

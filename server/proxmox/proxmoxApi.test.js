@@ -37,7 +37,7 @@ describe('Proxmox backend', () => {
     const { items, backend, source } = await snapshot();
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: 'qemu/100', cluster: 'lab', cpuUsage: 25, memoryUsage: 25, memoryMb: 8192 });
-    expect(backend).toEqual({ name: 'lab', readOnly: true, simulation: false });
+    expect(backend).toEqual({ name: 'lab', readOnly: true, simulation: false, maxVmsPerAction: 100 });
     expect(source.status).toBe('ok');
   });
 
