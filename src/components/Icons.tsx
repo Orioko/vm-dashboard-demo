@@ -22,6 +22,12 @@ export const ChevronIcon = (props: IconProps) => (
   </svg>
 );
 
+export const ArrowLeftIcon = (props: IconProps) => (
+  <svg {...base(props)}>
+    <path d="M13 8H3M7 4L3 8l4 4" />
+  </svg>
+);
+
 export const ClusterIcon = (props: IconProps) => (
   <svg {...base(props)}>
     <rect x="2" y="2.5" width="12" height="4" rx="0.5" />

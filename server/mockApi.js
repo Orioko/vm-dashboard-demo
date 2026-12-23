@@ -1,9 +1,11 @@
 import { parseActionRequest } from './actionRequest.js';
 import { createHub } from './hub.js';
 import { createInventory } from './inventory.js';
+import { mockVmDetails, mockVmMetrics } from './mockVmPage.js';
 import { createRandom } from './random.js';
 import { json } from './response.js';
 import { createSimulation } from './simulation.js';
+import { parseVmPath } from './vmPath.js';
 
 const TICK_MS = 100;
 const TASK_STEP_MS = 500;
@@ -39,6 +41,13 @@ export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed 
       const snapshot = { items, seq: hub.currentSeq(), backend: BACKEND, source: SOURCE };
       await sleep(snapshotDelayMs);
       return json(200, snapshot);
+    }
+
+    const vmPath = method === 'GET' ? parseVmPath(pathname) : null;
+    if (vmPath) {
+      const vm = vms.get(vmPath.vmId);
+      if (!vm) return json(404, { error: 'VM not found' });
+      return json(200, vmPath.range ? { points: mockVmMetrics(vm, vmPath.range) } : mockVmDetails(vm));
     }
 
     if (method === 'GET' && pathname === '/api/session') return json(200, { authRequired: false, user: null });

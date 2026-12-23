@@ -25,6 +25,7 @@ const build = (overrides: Partial<VmMenuOptions>) =>
     maxVmsPerAction: 2,
     canShowNode: true,
     onAction: vi.fn(),
+    onOpen: vi.fn(),
     onCopy: vi.fn(),
     onShowNode: vi.fn(),
     ...overrides,
@@ -64,9 +65,9 @@ describe('buildVmMenuItems', () => {
     const target = { ...vm('1', 'running'), ipAddress: null };
     const items = build({ targets: [target], readOnly: true });
 
-    expect(items.map((item) => item.id)).toEqual(['copy-name', 'copy-ip', 'show-node']);
+    expect(items.map((item) => item.id)).toEqual(['open', 'copy-name', 'copy-ip', 'show-node']);
     expect(items[0].separatorBefore).toBe(false);
-    expect(items[1].disabled).toBe(true);
+    expect(items[2].disabled).toBe(true);
   });
 
   it('copies names one per line', () => {

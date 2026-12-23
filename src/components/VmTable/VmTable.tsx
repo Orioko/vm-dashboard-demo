@@ -141,6 +141,8 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
     [latestRows, selectOnly, selectRange, toggle],
   );
 
+  const openVm = useCallback((id: string) => onViewChange({ vmId: id }, 'push'), [onViewChange]);
+
   const menuContext = useLatest({ selectedIds, requestedVmIds, scope, readOnly, maxVmsPerAction });
 
   const openMenu = useCallback(
@@ -157,13 +159,14 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
         maxVmsPerAction: menuContext.current.maxVmsPerAction,
         canShowNode: currentScope.kind !== 'node',
         onAction: (action) => requestAction(targetIds, action),
+        onOpen: (vm) => openVm(vm.id),
         onCopy: copyToClipboard,
         onShowNode: (vm) => onViewChange({ scope: { kind: 'node', cluster: vm.cluster, name: vm.host } }, 'push'),
       });
 
       setMenu({ x, y, items });
     },
-    [menuContext, onViewChange, requestAction, selectOnly, store],
+    [menuContext, onViewChange, openVm, requestAction, selectOnly, store],
   );
 
   const closeMenu = useCallback(
@@ -263,6 +266,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
                 onRowClick={onRowClick}
                 onFocusRow={activateRow}
                 onOpenMenu={openMenu}
+                onOpenVm={openVm}
               />
             );
           })}

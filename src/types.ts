@@ -34,6 +34,28 @@ export interface Task {
   finishedAt: number | null;
 }
 
+export interface VmDetails {
+  cpuCount: number | null;
+  startedAt: number | null;
+  startOnBoot: boolean;
+  tags: string[];
+  description: string | null;
+  disks: { name: string; storage: string | null; size: string | null }[];
+  networks: { name: string; bridge: string | null; macAddress: string | null }[];
+}
+
+export type MetricsRange = 'hour' | 'day' | 'week';
+
+export interface MetricPoint {
+  time: number;
+  cpu: number | null;
+  memory: number | null;
+  netIn: number | null;
+  netOut: number | null;
+  diskRead: number | null;
+  diskWrite: number | null;
+}
+
 export interface BackendInfo {
   name: string;
   readOnly: boolean;
