@@ -64,11 +64,11 @@ export async function startFakeProxmox({ port = 0 } = {}) {
     if (req.headers.authorization !== `PVEAPIToken=${TOKEN_ID}=${TOKEN_SECRET}`) return send(401);
     if (state.failing) return send(503);
 
-    if (req.method === 'POST') {
-      const [, node, , vmid, command] = req.url.match(/nodes\/(\w+)\/(\w+)\/(\d+)\/status\/(\w+)$/);
+    if (req.method !== 'GET') {
+      const [, node, , vmid, command] = req.url.match(/nodes\/(\w+)\/(\w+)\/(\d+)\/(?:status\/)?(.+)$/);
       let params = '';
       for await (const chunk of req) params += chunk;
-      state.commands.push([command, vmid, params].filter(Boolean).join(' '));
+      state.commands.push([req.method === 'POST' ? '' : req.method, command, vmid, params].filter(Boolean).join(' '));
       if (state.refuse === 'drop') return req.socket.destroy();
       if (state.refuse) {
         res.writeHead(403, { 'Content-Type': 'application/json' });

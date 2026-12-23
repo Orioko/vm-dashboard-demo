@@ -78,6 +78,13 @@ export const BoltIcon = (props: IconProps) => (
   </svg>
 );
 
+export const CameraIcon = (props: IconProps) => (
+  <svg {...base(props)}>
+    <path d="M2 5h3l1-1.8h4L11 5h3v8H2z" />
+    <circle cx="8" cy="8.8" r="2.2" />
+  </svg>
+);
+
 export const PauseIcon = (props: IconProps) => (
   <svg {...base(props)}>
     <path d="M5 3.5v9M11 3.5v9" strokeWidth={2.5} strokeLinecap="butt" />

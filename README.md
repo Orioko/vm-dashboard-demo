@@ -11,6 +11,7 @@ A fast self-hosted dashboard for [Proxmox VE](https://www.proxmox.com/en/proxmox
 - **Live inventory** of virtual machines and containers in one list: state, address, load and tags, with filters, search and links to any view.
 - **A page for each machine** with its configuration and CPU, memory, network and disk history.
 - **Backup status**: when each guest was last backed up, and which ones have no backup at all.
+- **Snapshots**: take, roll back and delete them on the machine page.
 - **Power actions** with a confirmation, for one machine or many, and an audit log of who did what.
 - **Viewers and operators** with separate logins. The connection to Proxmox is read-only until you allow actions.
 - **Telegram alerts** when a guest stops unexpectedly, a task fails or Proxmox does not answer.
@@ -93,6 +94,18 @@ pveum acl modify / --tokens 'dashboard@pve!read' --roles PVEAuditor,DashboardOpe
 - Proxmox sees one token for all users. **Started by** in Recent tasks shows the dashboard user instead.
 
 Shutting down asks the guest system to stop, so it fails after a timeout if the guest does not react. **Force stop** cuts the power instead, and data the guest has not saved can be lost. It also works while a shutdown started from the dashboard is still waiting: that shutdown is cancelled (this needs a Proxmox VE version with the `overrule-shutdown` option, and does not apply to guests managed by HA). A guest that hangs during a restart can be forced once Proxmox gives up on the restart.
+
+### Snapshots
+
+The machine page lists the snapshots of a guest. With `PROXMOX_ALLOW_ACTIONS=1` operators can also take, delete and roll back to them; this is written to the audit log like power actions. The token needs one more privilege:
+
+```bash
+pveum role add DashboardSnapshots --privs VM.Snapshot
+pveum acl modify / --users dashboard@pve --roles DashboardSnapshots
+pveum acl modify / --tokens 'dashboard@pve!read' --roles DashboardSnapshots
+```
+
+A rollback discards everything written since the snapshot, and Proxmox powers the guest off for it without a shutdown. The dashboard offers to power it on again. The storage has to support snapshots, and some, such as ZFS, can only roll back to the newest one.
 
 ### Backup status
 

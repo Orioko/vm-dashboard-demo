@@ -1,11 +1,13 @@
 import { parseActionRequest } from '../actionRequest.js';
 import { createHub } from '../hub.js';
 import { json } from '../response.js';
+import { parseSnapshotRequest } from '../snapshotRequest.js';
 import { parseVmPath } from '../vmPath.js';
 import { createBackups } from './backups.js';
 import { diffTasks, diffVms } from './diff.js';
 import { createGuestDetails } from './guestDetails.js';
 import { isGuest, toTask, toVm, transitionsByVmid, withTransition } from './mapping.js';
+import { readSnapshots } from './snapshots.js';
 import { toVmDetails } from './vmConfig.js';
 import { toMetrics } from './vmMetrics.js';
 
@@ -105,18 +107,18 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
     );
   }
 
-  async function runAction(body, user) {
+  async function runAction(user, parse, run) {
     if (!actions) return json(403, { error: 'This dashboard is connected in read-only mode' });
     if (!user) return json(403, { error: 'Sign in to run actions' });
 
-    const request = parseActionRequest(body, MAX_VMS_PER_ACTION);
+    const request = parse();
     if (request.error) return json(400, { error: request.error });
     if (source.status !== 'ok') return json(503, { error: 'Proxmox is not answering, nothing was changed' });
 
     let result;
     try {
       const find = (vmId) => ({ guest: guestsById.get(vmId), vm: vms.get(vmId) });
-      result = await actions.run({ ...request, user: user.name, find });
+      result = await run(request, find);
     } catch (error) {
       console.error(`Could not write to the audit log: ${error.message}`);
       return json(503, { error: 'The audit log cannot be written, nothing was changed' });
@@ -138,12 +140,13 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
     clearTimeout(timer);
   }
 
-  async function readVm({ vmId, range }) {
+  async function readVm({ vmId, view, range }) {
     const guest = guestsById.get(vmId);
     if (!guest) return json(404, { error: 'VM not found' });
 
     const path = `/nodes/${guest.node}/${guest.type}/${guest.vmid}`;
     try {
+      if (view === 'snapshots') return json(200, await readSnapshots(client, guest));
       if (range) {
         return json(200, { points: toMetrics(await client.get(`${path}/rrddata?timeframe=${range}&cf=AVERAGE`)) });
       }
@@ -174,7 +177,18 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
       return json(200, { items: [...tasks.values()], seq: hub.currentSeq() });
     }
     if (method === 'POST' && pathname === '/api/actions') {
-      return runAction(body, user);
+      return runAction(
+        user,
+        () => parseActionRequest(body, MAX_VMS_PER_ACTION),
+        (request, find) => actions.run({ ...request, user: user.name, find }),
+      );
+    }
+    if (method === 'POST' && pathname === '/api/snapshots') {
+      return runAction(
+        user,
+        () => parseSnapshotRequest(body),
+        (request, find) => actions.runSnapshot({ request, user: user.name, find }),
+      );
     }
     return json(404, { error: 'Not found' });
   }

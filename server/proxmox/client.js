@@ -87,8 +87,8 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
 
   // Starts a Proxmox task and returns its id. `answered` on an error means that the command was refused;
   // without it nobody knows whether the command was carried out.
-  async function post(path, params) {
-    const response = await exchange('POST', path, { params });
+  async function command(method, path, params) {
+    const response = await exchange(method, path, { params });
     if (response.status !== 200) throw Object.assign(new Error(describeRefusal(response)), { answered: true });
 
     const taskId = readData(response);
@@ -101,5 +101,5 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
     commandAgent.destroy();
   }
 
-  return { get, post, close };
+  return { get, command, close };
 }
