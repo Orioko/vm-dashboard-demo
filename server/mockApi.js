@@ -1,5 +1,7 @@
+import { createHub } from './hub.js';
 import { createInventory } from './inventory.js';
 import { createRandom } from './random.js';
+import { json } from './response.js';
 import { createSimulation } from './simulation.js';
 
 const TICK_MS = 100;
@@ -9,30 +11,16 @@ const DROPPED_EVENTS_PER_REQUEST = 25;
 const ACTIONS = new Set(['start', 'stop', 'reboot']);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const json = (status, body) => ({ status, body });
+const BACKEND = { name: 'Demo inventory', readOnly: false, simulation: true };
+const SOURCE = { status: 'ok', error: null, lastSuccessAt: null };
 
 export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed = 42 }) {
   const random = createRandom(seed);
   const vms = createInventory(vmCount, random);
-  const clients = new Set();
+  const hub = createHub();
   const timers = [];
-  let seq = 0;
-  let eventsToDrop = 0;
 
-  function emit(event) {
-    const message = JSON.stringify({ ...event, seq: ++seq });
-
-    if (eventsToDrop > 0) {
-      eventsToDrop -= 1;
-      return;
-    }
-
-    for (const client of clients) {
-      if (!client.stalled) client.send(message);
-    }
-  }
-
-  const simulation = createSimulation({ vms, random, emit });
+  const simulation = createSimulation({ vms, random, emit: hub.emit });
 
   function start() {
     const eventsPerTick = Math.round((eventsPerSecond * TICK_MS) / 1000);
@@ -47,13 +35,14 @@ export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed 
 
   async function handle(method, pathname, body) {
     if (method === 'GET' && pathname === '/api/vms') {
-      const snapshot = { items: [...vms.values()].map((vm) => ({ ...vm })), seq };
+      const items = [...vms.values()].map((vm) => ({ ...vm }));
+      const snapshot = { items, seq: hub.currentSeq(), backend: BACKEND, source: SOURCE };
       await sleep(snapshotDelayMs);
       return json(200, snapshot);
     }
 
     if (method === 'GET' && pathname === '/api/tasks') {
-      return json(200, { items: simulation.listTasks(), seq });
+      return json(200, { items: simulation.listTasks(), seq: hub.currentSeq() });
     }
 
     if (method === 'POST' && pathname === '/api/actions') {
@@ -68,47 +57,19 @@ export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed 
     }
 
     if (method === 'POST' && pathname === '/api/debug/drop-connections') {
-      const dropped = clients.size;
-      for (const client of [...clients]) client.terminate();
-      clients.clear();
-      return json(200, { dropped });
+      return json(200, { dropped: hub.dropConnections() });
     }
 
     if (method === 'POST' && pathname === '/api/debug/stall-connections') {
-      for (const client of clients) client.stalled = true;
-      return json(200, { stalled: clients.size });
+      return json(200, { stalled: hub.stallConnections() });
     }
 
     if (method === 'POST' && pathname === '/api/debug/drop-events') {
-      eventsToDrop += DROPPED_EVENTS_PER_REQUEST;
-      return json(200, { dropping: eventsToDrop });
+      return json(200, { dropping: hub.dropEvents(DROPPED_EVENTS_PER_REQUEST) });
     }
 
     return json(404, { error: 'Not found' });
   }
 
-  function connect({ send, terminate }) {
-    const client = { send, terminate, stalled: false };
-    clients.add(client);
-
-    return {
-      receive(raw) {
-        if (client.stalled) return;
-
-        let message;
-        try {
-          message = JSON.parse(raw);
-        } catch {
-          return;
-        }
-
-        if (message.type === 'ping') send(JSON.stringify({ type: 'pong' }));
-      },
-      disconnect() {
-        clients.delete(client);
-      },
-    };
-  }
-
-  return { start, stop, handle, connect };
+  return { start, stop, handle, connect: hub.connect };
 }
