@@ -28,8 +28,11 @@ export function guestOsName(type, osType) {
   return type === 'lxc' ? `${capitalize(osType)} (LXC)` : (GUEST_OS_NAMES[osType] ?? osType);
 }
 
+const PAUSED_STATUSES = new Set(['paused', 'suspended', 'prelaunch']);
+
 function guestStatus({ status, lock }) {
   if (status === 'running') return 'running';
+  if (PAUSED_STATUSES.has(status)) return 'paused';
   if (status === 'stopped') return lock === 'suspended' ? 'paused' : 'stopped';
   return 'unknown';
 }
@@ -48,7 +51,7 @@ export function toVm(resource, { clusterName, details }) {
     status,
     cpuUsage: running ? percent(resource.cpu ?? 0, 1) : 0,
     memoryMb: Math.round((resource.maxmem ?? 0) / BYTES_PER_MB),
-    memoryUsage: running ? percent(resource.mem ?? 0, resource.maxmem ?? 0) : 0,
+    memoryUsage: running || status === 'paused' ? percent(resource.mem ?? 0, resource.maxmem ?? 0) : 0,
   };
 }
 
