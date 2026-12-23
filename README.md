@@ -27,6 +27,7 @@ It models the management consoles of virtualization and VDI platforms: the data 
 | Sharing what you see | Scope, sorting, state and tag filters and search live in the URL; inventory navigation adds history entries, so Back works | [`viewState.ts`](src/viewState.ts), [`useViewState.ts`](src/hooks/useViewState.ts) |
 | A snapshot request that fails | Retried automatically; if it still fails, an alert says the inventory may be out of date and offers a retry | [`requestJson.ts`](src/api/requestJson.ts), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
 | Finding machines by tag | Proxmox tags are part of the live inventory. Clicking a tag filters the list, the filter shows how many machines of the current scope have each tag, and the search looks in tags too | [`TagList.tsx`](src/components/TagList.tsx), [`tagOptions.ts`](src/components/VmTable/tagOptions.ts) |
+| Alerts worth reading | A stopped guest is reported only after a check against the task log, so planned shutdowns, restarts and backups stay silent; messages that come together are joined, and kept while the network is down | [`incidents.js`](server/notifications/incidents.js), [`outbox.js`](server/notifications/outbox.js) |
 | One machine in detail | A page per VM with its own URL: configuration, actions and CPU, memory, network and disk history. Charts show gaps where there is no data, work from the keyboard and have a table view | [`VmPage.tsx`](src/components/VmPage/VmPage.tsx), [`LineChart.tsx`](src/components/VmPage/LineChart.tsx) |
 | Keyboard, mouse and context menus | Roving focus that follows the VM, not the row position, when a live sort reorders the list: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Ctrl+click and Shift+click, Shift+F10 or the Menu key for the context menu. Key handling is a pure function from a key press to a command | [`gridNavigation.ts`](src/components/VmTable/gridNavigation.ts), [`useGridFocus.ts`](src/components/VmTable/useGridFocus.ts), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
 | A demo that needs a backend | The mock API knows nothing about HTTP or sockets. A Node adapter serves it over `http` and `ws`; a Web Worker adapter serves the same code to the static build through `fetch`- and `WebSocket`-shaped objects, so the app has no demo branches | [`mockApi.js`](server/mockApi.js), [`transport.ts`](src/api/transport.ts), [`workerTransport.ts`](src/demo/workerTransport.ts) |
@@ -118,6 +119,36 @@ pveum acl modify / --tokens 'dashboard@pve!read' --roles PVEAuditor,DashboardOpe
 - Proxmox sees one token for all users. **Started by** in Recent tasks shows the dashboard user instead.
 
 Shutting down asks the guest system to stop, so it fails after a timeout if the guest does not react. There is no forced power-off.
+
+### Notifications in Telegram
+
+The server can write to a Telegram chat when something goes wrong, also while nobody has the dashboard open:
+
+- a guest stopped, and the Proxmox task log has no command for it. Shutting a guest down from the inside looks the same and is reported too;
+- a task failed, with who started it and why;
+- Proxmox has not answered for a minute.
+
+There is one message per incident, and one more when the guest runs again or Proxmox is back.
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and put its token in `.env` as `TELEGRAM_BOT_TOKEN`.
+2. Open the bot in Telegram, press **Start**, and find the chat id:
+
+```bash
+npm run telegram -- chats
+```
+
+3. Put the id in `.env` as `TELEGRAM_CHAT_ID`, check it and restart the dashboard:
+
+```bash
+npm run telegram -- test
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | | Token of the bot; `TELEGRAM_BOT_TOKEN_FILE` reads it from a file |
+| `TELEGRAM_CHAT_ID` | | Where to write: a chat id or `@channel` |
+
+Messages contain names of guests, nodes and users and the errors Proxmox reports, and they pass through Telegram. Nothing is sent without these settings or in the simulation. What happens while the dashboard itself is not running is not reported.
 
 Limitations: IP addresses of virtual machines need the QEMU guest agent and the `VM.GuestAgent.Audit` privilege.
 

@@ -14,6 +14,7 @@
     "dev:demo": "vite --mode demo",
     "server": "node server/index.js",
     "users": "node --env-file-if-exists=.env server/auth/cli.js",
+    "telegram": "node --env-file-if-exists=.env server/notifications/cli.js",
     "web": "vite",
     "build": "tsc --noEmit && vite build",
     "build:demo": "tsc --noEmit && vite build --mode demo",
