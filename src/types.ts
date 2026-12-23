@@ -50,6 +50,26 @@ export interface VmDetails {
   backupScheduled: boolean | null;
 }
 
+export interface Snapshot {
+  name: string;
+  description: string | null;
+  createdAt: number | null;
+  withMemory: boolean;
+  current: boolean;
+}
+
+export interface VmSnapshotList {
+  items: Snapshot[];
+  supported: boolean;
+  permitted: boolean;
+}
+
+export type SnapshotRequest = { vmId: string; name: string } & (
+  | { operation: 'create'; description: string; withMemory: boolean }
+  | { operation: 'rollback'; start: boolean }
+  | { operation: 'delete' }
+);
+
 export type MetricsRange = 'hour' | 'day' | 'week';
 
 export interface MetricPoint {

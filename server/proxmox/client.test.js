@@ -55,6 +55,6 @@ it('never repeats a command, because it may have been carried out', async () => 
   };
 
   await client.get('/version');
-  await expect(client.post('/nodes/pve1/qemu/100/status/start')).rejects.toThrow('ECONNRESET');
+  await expect(client.command('POST', '/nodes/pve1/qemu/100/status/start')).rejects.toThrow('ECONNRESET');
   expect(commands).toBe(1);
 });

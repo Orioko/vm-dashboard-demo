@@ -12,6 +12,7 @@ import { useVmActions } from '../VmTable/useVmActions';
 import { canRunAction, VM_ACTIONS } from '../VmTable/vmActions';
 import { VmFacts } from './VmFacts';
 import { VmMetrics } from './VmMetrics';
+import { VmSnapshots } from './VmSnapshots';
 
 interface VmPageProps {
   vmId: string;
@@ -68,6 +69,7 @@ export function VmPage({ vmId, onClose, onTagSelect }: VmPageProps) {
       {vm && (
         <>
           <VmFacts vm={vm} vmPath={vmPath} onTagSelect={onTagSelect} />
+          <VmSnapshots vm={vm} vmPath={vmPath} readOnly={readOnly} />
           <VmMetrics vmPath={vmPath} />
         </>
       )}

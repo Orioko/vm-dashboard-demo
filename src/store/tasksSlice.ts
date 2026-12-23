@@ -2,7 +2,7 @@ import { createAsyncThunk, createEntityAdapter, createSlice } from '@reduxjs/too
 
 import { loadJson, postJson } from '../api/requestJson';
 import { eventsReceived, type TaskUpdatedEvent } from '../realtime/events';
-import type { Task, VmAction } from '../types';
+import type { SnapshotRequest, Task, VmAction } from '../types';
 import type { RootState } from './index';
 
 const TASKS_LIMIT = 200;
@@ -31,6 +31,10 @@ export const runVmAction = createAsyncThunk(
     postJson<ActionResponse>('/api/actions', { vmIds, action }),
 );
 
+export const runSnapshot = createAsyncThunk('tasks/runSnapshot', (request: SnapshotRequest) =>
+  postJson<ActionResponse>('/api/snapshots', request),
+);
+
 export const fetchTasks = createAsyncThunk('tasks/fetch', () => loadJson<{ items: Task[]; seq: number }>('/api/tasks'));
 
 function pruneFinished(state: TasksState) {
@@ -49,6 +53,22 @@ function clearRequested(state: TasksState, vmIds: string[]) {
   for (const id of vmIds) delete state.requestedVmIds[id];
 }
 
+function requestSent(state: TasksState, vmIds: string[]) {
+  for (const id of vmIds) state.requestedVmIds[id] = true;
+  state.actionError = null;
+}
+
+function requestAccepted(state: TasksState, tasks: Task[], vmIds: string[]) {
+  tasksAdapter.addMany(state, tasks);
+  clearRequested(state, vmIds);
+  pruneFinished(state);
+}
+
+function requestFailed(state: TasksState, message: string | undefined, vmIds: string[]) {
+  clearRequested(state, vmIds);
+  state.actionError = message ?? 'Action failed';
+}
+
 const tasksSlice = createSlice({
   name: 'tasks',
   initialState,
@@ -60,13 +80,10 @@ const tasksSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(runVmAction.pending, (state, action) => {
-        for (const id of action.meta.arg.vmIds) state.requestedVmIds[id] = true;
-        state.actionError = null;
+        requestSent(state, action.meta.arg.vmIds);
       })
       .addCase(runVmAction.fulfilled, (state, action) => {
-        tasksAdapter.addMany(state, action.payload.tasks);
-        clearRequested(state, action.meta.arg.vmIds);
-        pruneFinished(state);
+        requestAccepted(state, action.payload.tasks, action.meta.arg.vmIds);
 
         const { rejected } = action.payload;
         if (rejected.length > 0) {
@@ -74,8 +91,18 @@ const tasksSlice = createSlice({
         }
       })
       .addCase(runVmAction.rejected, (state, action) => {
-        clearRequested(state, action.meta.arg.vmIds);
-        state.actionError = action.error.message ?? 'Action failed';
+        requestFailed(state, action.error.message, action.meta.arg.vmIds);
+      })
+      .addCase(runSnapshot.pending, (state, action) => {
+        requestSent(state, [action.meta.arg.vmId]);
+      })
+      .addCase(runSnapshot.fulfilled, (state, action) => {
+        const { tasks, rejected } = action.payload;
+        requestAccepted(state, tasks, [action.meta.arg.vmId]);
+        if (rejected.length > 0) state.actionError = rejected[0].reason;
+      })
+      .addCase(runSnapshot.rejected, (state, action) => {
+        requestFailed(state, action.error.message, [action.meta.arg.vmId]);
       })
       .addCase(fetchTasks.pending, (state, action) => {
         state.snapshotRequestId = action.meta.requestId;

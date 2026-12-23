@@ -1,8 +1,5 @@
-import './ConfirmActionDialog.css';
-
-import { useLayoutEffect, useRef } from 'react';
-
 import { formatCount } from '../../format';
+import { Dialog } from '../Dialog';
 import type { ActionPlan } from './actionPlan';
 import { VM_ACTIONS } from './vmActions';
 
@@ -23,61 +20,36 @@ interface ConfirmActionDialogProps {
 }
 
 export function ConfirmActionDialog({ plan, onConfirm, onCancel }: ConfirmActionDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const { action, targets, skippedCount } = plan;
   const label = VM_ACTIONS.find((item) => item.action === action)?.label ?? action;
   const subject = targets.length === 1 ? targets[0].name : `${formatCount(targets.length)} virtual machines`;
   const consequence = CONSEQUENCES[action];
 
-  // The dialog has to be closed before it leaves the page, otherwise the browser does not restore the focus.
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialogRef}
-      className="confirm"
-      aria-labelledby="confirm-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        onCancel();
-      }}
+    <Dialog
+      title={`${label} ${subject}?`}
+      submitLabel={label}
+      danger={action === 'forceStop'}
+      onSubmit={onConfirm}
+      onCancel={onCancel}
     >
-      <h2 id="confirm-title" className="confirm__title">
-        {label} {subject}?
-      </h2>
-      {consequence && <p className="confirm__text">{consequence}</p>}
+      {consequence && <p className="dialog__text">{consequence}</p>}
       {targets.length > 1 && (
-        <ul className="confirm__list">
+        <ul className="dialog__list">
           {targets.slice(0, LISTED_NAMES).map((vm) => (
             <li key={vm.id}>
-              {vm.name} <span className="confirm__node">{vm.host}</span>
+              {vm.name} <span className="dialog__node">{vm.host}</span>
             </li>
           ))}
           {targets.length > LISTED_NAMES && <li>and {formatCount(targets.length - LISTED_NAMES)} more</li>}
         </ul>
       )}
       {skippedCount > 0 && (
-        <p className="confirm__text confirm__text--muted">
+        <p className="dialog__text dialog__text--muted">
           {formatCount(skippedCount)} selected {skippedCount === 1 ? 'machine is' : 'machines are'} skipped: the action
           does not apply to {skippedCount === 1 ? 'its' : 'their'} current state.
         </p>
       )}
-      <div className="confirm__buttons">
-        <button type="button" className="confirm__button" autoFocus onClick={onCancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className={`confirm__button confirm__button--${action === 'forceStop' ? 'danger' : 'primary'}`}
-          onClick={onConfirm}
-        >
-          {label}
-        </button>
-      </div>
-    </dialog>
+    </Dialog>
   );
 }

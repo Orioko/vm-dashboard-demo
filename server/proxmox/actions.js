@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { snapshotCall } from './snapshots.js';
+
 const CONCURRENCY = 4;
 const FORCE_STOPPABLE = new Set(['running', 'paused', 'stopping']);
 
@@ -14,8 +16,11 @@ function planCommand(action, guest, vm) {
 }
 
 // A shutdown the guest ignores keeps it locked, so a plain stop would fail until the shutdown times out.
-const commandParams = (command, vm) =>
-  command === 'stop' && vm.status === 'stopping' ? { 'overrule-shutdown': 1 } : undefined;
+const powerCall = (command, vm) => ({
+  method: 'POST',
+  path: `/status/${command}`,
+  params: command === 'stop' && vm.status === 'stopping' ? { 'overrule-shutdown': 1 } : undefined,
+});
 
 function refusal(action, vm) {
   if (action === 'forceStop') return `Cannot force a VM to stop while it is ${vm.status}`;
@@ -41,17 +46,17 @@ export function createProxmoxActions({ client, audit, now = Date.now }) {
         rejected.push({ vmId, reason: 'Another action on this VM is being sent' });
       } else {
         const command = planCommand(action, guest, vm);
-        if (command) accepted.push({ vmId, guest, vm, command });
+        if (command) accepted.push({ vmId, guest, vm, command, ...powerCall(command, vm) });
         else rejected.push({ vmId, reason: refusal(action, vm) });
       }
     }
     return { accepted, rejected };
   }
 
-  async function send({ vmId, guest, vm, command }, action, user) {
+  async function send({ vmId, guest, vm, method, path, params }, action, user) {
     const { node, type, vmid } = guest;
     try {
-      const taskId = await client.post(`/nodes/${node}/${type}/${vmid}/status/${command}`, commandParams(command, vm));
+      const taskId = await client.command(method, `/nodes/${node}/${type}/${vmid}${path}`, params);
       initiators.set(taskId, user);
       const task = {
         id: taskId,
@@ -71,8 +76,7 @@ export function createProxmoxActions({ client, audit, now = Date.now }) {
     }
   }
 
-  async function run({ action, vmIds, user, find }) {
-    const { accepted, rejected } = plan(action, vmIds, find);
+  async function execute({ accepted, rejected }, action, user) {
     if (accepted.length === 0) return { tasks: [], rejected };
 
     const request = { requestId: randomUUID(), user, action };
@@ -81,13 +85,14 @@ export function createProxmoxActions({ client, audit, now = Date.now }) {
     try {
       // Nothing is sent to Proxmox unless there is a record of who asked for it.
       await audit.write(
-        accepted.map(({ vmId, vm, command }) => ({
+        accepted.map(({ vmId, vm, command, snapshot }) => ({
           ...request,
           event: 'requested',
           vmId,
           vmName: vm.name,
           node: vm.host,
           command,
+          snapshot,
         })),
       );
 
@@ -109,5 +114,18 @@ export function createProxmoxActions({ client, audit, now = Date.now }) {
     }
   }
 
-  return { run, initiatorOf: (taskId) => initiators.get(taskId) };
+  const run = ({ action, vmIds, user, find }) => execute(plan(action, vmIds, find), action, user);
+
+  function runSnapshot({ request, user, find }) {
+    const { vmId, operation } = request;
+    const { guest, vm } = find(vmId);
+    const rejected = [];
+    if (!guest || !vm) rejected.push({ vmId, reason: 'VM not found' });
+    else if (inFlight.has(vmId)) rejected.push({ vmId, reason: 'Another action on this VM is being sent' });
+
+    const accepted = rejected.length > 0 ? [] : [{ vmId, guest, vm, ...snapshotCall(request, guest, vm) }];
+    return execute({ accepted, rejected }, `${operation}Snapshot`, user);
+  }
+
+  return { run, runSnapshot, initiatorOf: (taskId) => initiators.get(taskId) };
 }

@@ -22,6 +22,8 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
   const pick = createPicker(random);
   const ids = [...vms.keys()];
   const activeTasks = new Map();
+  // What a finished task changes, for tasks other than power actions.
+  const jobs = new Map();
   const recentTasks = [];
   let taskCounter = 0;
 
@@ -48,11 +50,38 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
 
   function interruptTasks(vmId) {
     for (const task of activeTasks.values()) {
-      if (task.vmId !== vmId) continue;
+      if (task.vmId !== vmId || jobs.has(task.id)) continue;
       Object.assign(task, { status: 'failed', error: 'Interrupted by a forced stop' });
       finishTask(task);
       emitTask(task);
     }
+  }
+
+  function addTask(vm, action, initiator) {
+    const task = {
+      id: `task-${++taskCounter}`,
+      vmId: vm.id,
+      vmName: vm.name,
+      action,
+      initiator,
+      status: 'running',
+      progress: 0,
+      error: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+    };
+    activeTasks.set(task.id, task);
+    return task;
+  }
+
+  const isLocked = (vmId) => [...jobs.keys()].some((taskId) => activeTasks.get(taskId)?.vmId === vmId);
+
+  // `onDone` returns the state the machine ends up in, or nothing if the task does not affect it.
+  function startJob(vmId, action, initiator, onDone) {
+    const task = addTask(vms.get(vmId), action, initiator);
+    jobs.set(task.id, onDone);
+    emitTask(task);
+    return { ...task };
   }
 
   function startTasks(vmIds, action, initiator) {
@@ -67,6 +96,10 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
         rejected.push({ vmId, reason: 'VM not found' });
         continue;
       }
+      if (isLocked(vmId)) {
+        rejected.push({ vmId, reason: 'VM is locked by a snapshot task' });
+        continue;
+      }
       if (!transition.from.includes(vm.status)) {
         rejected.push({ vmId, reason: `Cannot ${action} a VM that is ${vm.status}` });
         continue;
@@ -74,20 +107,7 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
 
       if (action === 'forceStop') interruptTasks(vmId);
 
-      const task = {
-        id: `task-${++taskCounter}`,
-        vmId,
-        vmName: vm.name,
-        action,
-        initiator,
-        status: 'running',
-        progress: 0,
-        error: null,
-        startedAt: Date.now(),
-        finishedAt: null,
-      };
-
-      activeTasks.set(task.id, task);
+      const task = addTask(vm, action, initiator);
       updateVm(vm, { status: transition.during });
       emitTask(task);
       tasks.push({ ...task });
@@ -99,20 +119,26 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
   function finishTask(task) {
     task.finishedAt = Date.now();
     activeTasks.delete(task.id);
+    jobs.delete(task.id);
     recentTasks.unshift(task);
     recentTasks.length = Math.min(recentTasks.length, RECENT_TASKS_LIMIT);
+  }
+
+  function settle(vm, status) {
+    const running = status === 'running';
+    updateVm(vm, { status, cpuUsage: running ? 5 : 0, memoryUsage: running ? 20 : 0 });
   }
 
   function stepTasks() {
     for (const task of activeTasks.values()) {
       const vm = vms.get(task.vmId);
-      const transition = TRANSITIONS[task.action];
+      const onDone = jobs.get(task.id);
 
       if (random() < failureChance) {
         task.status = 'failed';
         task.error = pick(FAILURE_REASONS);
         finishTask(task);
-        updateVm(vm, { status: 'error', cpuUsage: 0, memoryUsage: 0 });
+        if (!onDone) settle(vm, 'error');
         emitTask(task);
         continue;
       }
@@ -120,10 +146,10 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
       task.progress = Math.min(100, task.progress + 5 + Math.round(random() * 20));
 
       if (task.progress === 100) {
-        const running = transition.to === 'running';
+        const status = onDone ? onDone() : TRANSITIONS[task.action].to;
         task.status = 'succeeded';
         finishTask(task);
-        updateVm(vm, { status: transition.to, cpuUsage: running ? 5 : 0, memoryUsage: running ? 20 : 0 });
+        if (status) settle(vm, status);
       }
 
       emitTask(task);
@@ -134,5 +160,5 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
     return [...activeTasks.values(), ...recentTasks].map((task) => ({ ...task }));
   }
 
-  return { tick, startTasks, stepTasks, listTasks };
+  return { tick, startTasks, startJob, isLocked, stepTasks, listTasks };
 }
