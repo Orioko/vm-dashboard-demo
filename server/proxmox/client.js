@@ -35,9 +35,9 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
   const commandAgent = new Agent({ keepAlive: false, ...tls });
   const headers = { Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`, Accept: 'application/json' };
 
-  function send(method, path, params) {
+  function send(method, path, { params, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
     return new Promise((resolve, reject) => {
-      const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      const signal = AbortSignal.timeout(timeoutMs);
       const body = params && new URLSearchParams(params).toString();
       const options = {
         method,
@@ -59,11 +59,11 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
     });
   }
 
-  async function exchange(method, path, params) {
+  async function exchange(method, path, options) {
     try {
-      return await send(method, path, params).catch((error) => {
+      return await send(method, path, options).catch((error) => {
         // Proxmox closes idle connections after a few seconds, sometimes just as the next request goes out.
-        if (method === 'GET' && error.staleSocket && error.code === 'ECONNRESET') return send(method, path);
+        if (method === 'GET' && error.staleSocket && error.code === 'ECONNRESET') return send(method, path, options);
         throw error;
       });
     } catch (error) {
@@ -79,8 +79,8 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
     }
   }
 
-  async function get(path) {
-    const response = await exchange('GET', path);
+  async function get(path, options) {
+    const response = await exchange('GET', path, options);
     if (response.status !== 200) throw new Error(describeStatus(response.status));
     return readData(response);
   }
@@ -88,7 +88,7 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
   // Starts a Proxmox task and returns its id. `answered` on an error means that the command was refused;
   // without it nobody knows whether the command was carried out.
   async function post(path, params) {
-    const response = await exchange('POST', path, params);
+    const response = await exchange('POST', path, { params });
     if (response.status !== 200) throw Object.assign(new Error(describeRefusal(response)), { answered: true });
 
     const taskId = readData(response);

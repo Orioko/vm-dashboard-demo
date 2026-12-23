@@ -19,6 +19,22 @@ test('the tag filter lives in the URL and is cleared by clicking the tag again',
   await expect(page.getByText('200 items', { exact: true })).toBeVisible();
 });
 
+test('machines without a backup can be found', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Filter by backup').selectOption({ label: 'No backup' });
+  await expect(page).toHaveURL(/\?backup=none$/);
+  await expect(page.getByText('15 of 200 items')).toBeVisible();
+  const rows = dataRows(page);
+  await expect(rows.filter({ hasNotText: 'No backup' })).toHaveCount(0);
+
+  await page.getByLabel('Filter by backup').selectOption({ label: 'Any backup' });
+  await page.getByRole('button', { name: 'Last backup' }).click();
+  await expect(rows.first()).toContainText('No backup');
+
+  await rows.first().locator('.grid__open').click();
+  await expect(page.getByText('Not in any backup job')).toBeVisible();
+});
+
 test('the inventory tree narrows the list, and Back returns', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Inventory' }).getByText('node-05', { exact: true }).click();

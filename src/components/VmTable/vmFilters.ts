@@ -1,5 +1,6 @@
 import type { InventoryScope, Vm } from '../../types';
 import type { ViewState } from '../../viewState';
+import { matchesBackup } from './backupFilter';
 
 export function matchesScope(vm: Vm, scope: InventoryScope) {
   if (scope.kind === 'cluster') return vm.cluster === scope.name;
@@ -7,16 +8,17 @@ export function matchesScope(vm: Vm, scope: InventoryScope) {
   return true;
 }
 
-export type VmFilters = Pick<ViewState, 'query' | 'stateFilter' | 'tag'>;
+export type VmFilters = Pick<ViewState, 'query' | 'stateFilter' | 'tag' | 'backupFilter'>;
 
-export function filterVms(vms: Vm[], { query, stateFilter, tag }: VmFilters) {
+export function filterVms(vms: Vm[], { query, stateFilter, tag, backupFilter }: VmFilters, now = Date.now()) {
   const needle = query.trim().toLowerCase();
-  if (!needle && stateFilter === 'all' && tag === null) return vms;
+  if (!needle && stateFilter === 'all' && tag === null && backupFilter === 'all') return vms;
 
   return vms.filter(
     (vm) =>
       (stateFilter === 'all' || vm.status === stateFilter) &&
       (tag === null || vm.tags.includes(tag)) &&
+      matchesBackup(vm.lastBackup, backupFilter, now) &&
       (!needle ||
         vm.name.toLowerCase().includes(needle) ||
         vm.ipAddress?.startsWith(needle) ||

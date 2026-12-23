@@ -10,6 +10,7 @@ A fast self-hosted dashboard for [Proxmox VE](https://www.proxmox.com/en/proxmox
 
 - **Live inventory** of virtual machines and containers in one list: state, address, load and tags, with filters, search and links to any view.
 - **A page for each machine** with its configuration and CPU, memory, network and disk history.
+- **Backup status**: when each guest was last backed up, and which ones have no backup at all.
 - **Power actions** with a confirmation, for one machine or many, and an audit log of who did what.
 - **Viewers and operators** with separate logins. The connection to Proxmox is read-only until you allow actions.
 - **Telegram alerts** when a guest stops unexpectedly, a task fails or Proxmox does not answer.
@@ -92,6 +93,20 @@ pveum acl modify / --tokens 'dashboard@pve!read' --roles PVEAuditor,DashboardOpe
 - Proxmox sees one token for all users. **Started by** in Recent tasks shows the dashboard user instead.
 
 Shutting down asks the guest system to stop, so it fails after a timeout if the guest does not react. **Force stop** cuts the power instead, and data the guest has not saved can be lost. It also works while a shutdown started from the dashboard is still waiting: that shutdown is cancelled (this needs a Proxmox VE version with the `overrule-shutdown` option, and does not apply to guests managed by HA). A guest that hangs during a restart can be forced once Proxmox gives up on the restart.
+
+### Backup status
+
+The list and the machine page show the age of the newest backup on any Proxmox storage, including Proxmox Backup Server. The **Filter by backup** list finds guests without a backup or with one older than a week. The page also says when a guest is not in any backup job. The dashboard does not create, restore or delete backups.
+
+Proxmox hides backups from a token with only `PVEAuditor`, and the dashboard shows `—` rather than guess. To see them the token needs two more privileges:
+
+```bash
+pveum role add DashboardBackups --privs "VM.Backup Datastore.AllocateSpace"
+pveum acl modify / --users dashboard@pve --roles DashboardBackups
+pveum acl modify / --tokens 'dashboard@pve!read' --roles DashboardBackups
+```
+
+This adds to the roles the token already has. Proxmox has no privilege for only viewing backups: these two would also let someone who has the token create backups and take up storage space, so keep the token as safe as a password.
 
 ### Notifications in Telegram
 

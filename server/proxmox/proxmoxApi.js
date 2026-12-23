@@ -2,6 +2,7 @@ import { parseActionRequest } from '../actionRequest.js';
 import { createHub } from '../hub.js';
 import { json } from '../response.js';
 import { parseVmPath } from '../vmPath.js';
+import { createBackups } from './backups.js';
 import { diffTasks, diffVms } from './diff.js';
 import { createGuestDetails } from './guestDetails.js';
 import { isGuest, toTask, toVm, transitionsByVmid, withTransition } from './mapping.js';
@@ -18,6 +19,7 @@ const STANDALONE_NAME = 'standalone';
 export function createProxmoxApi({ client, pollIntervalMs, actions = null, now = Date.now }) {
   const hub = createHub();
   const details = createGuestDetails(client, now);
+  const backups = createBackups(client, now);
   let guestsById = new Map();
   let vms = new Map();
   let tasks = new Map();
@@ -46,7 +48,11 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
       guests.map((guest) => [
         guest.id,
         withTransition(
-          toVm(guest, { clusterName: clusterName ?? STANDALONE_NAME, details: details.get(guest.id) }),
+          toVm(guest, {
+            clusterName: clusterName ?? STANDALONE_NAME,
+            details: details.get(guest.id),
+            lastBackup: backups.lastBackupOf(guest.vmid),
+          }),
           transitions.get(String(guest.vmid)),
         ),
       ]),
@@ -76,6 +82,7 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
       const guests = apply(resources, clusterTasks);
       setSource('ok');
       void details.refresh(guests);
+      void backups.refresh(resources, clusterTasks);
     } catch (error) {
       setSource('unreachable', error.message);
     }
@@ -140,7 +147,11 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
       if (range) {
         return json(200, { points: toMetrics(await client.get(`${path}/rrddata?timeframe=${range}&cf=AVERAGE`)) });
       }
-      return json(200, toVmDetails(guest, await client.get(`${path}/config`), now()));
+      return json(200, {
+        ...toVmDetails(guest, await client.get(`${path}/config`), now()),
+        backups: backups.of(guest.vmid),
+        backupScheduled: backups.isScheduled(guest.vmid),
+      });
     } catch (error) {
       return json(502, { error: error.message });
     }

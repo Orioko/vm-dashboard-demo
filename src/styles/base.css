@@ -29,8 +29,8 @@
   --series-2: #c2570c;
   --icon-contrast: #ffffff;
 
-  --grid-columns: 36px minmax(140px, 1.2fr) 130px 80px 116px minmax(140px, 1fr) minmax(170px, 1.1fr) 120px 180px;
-  --grid-min-width: 1112px;
+  --grid-columns: 36px minmax(140px, 1.2fr) 130px 80px 116px minmax(140px, 1fr) minmax(170px, 1.1fr) 120px 180px 130px;
+  --grid-min-width: 1242px;
 
   color-scheme: light;
   font-family:

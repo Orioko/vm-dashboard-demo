@@ -9,6 +9,7 @@ export const SORTABLE_COLUMNS = [
   'tags',
   'cpuUsage',
   'memoryUsage',
+  'lastBackup',
 ] as const;
 export type SortableColumn = (typeof SORTABLE_COLUMNS)[number];
 
@@ -24,11 +25,15 @@ export const STATE_FILTERS = [
 ] as const satisfies readonly StateFilterValue[];
 export type StateFilter = (typeof STATE_FILTERS)[number];
 
+export const BACKUP_FILTERS = ['all', 'none', 'old'] as const;
+export type BackupFilter = (typeof BACKUP_FILTERS)[number];
+
 export interface ViewState {
   scope: InventoryScope;
   sort: { id: SortableColumn; desc: boolean };
   stateFilter: StateFilter;
   tag: string | null;
+  backupFilter: BackupFilter;
   query: string;
   vmId: string | null;
 }
@@ -38,6 +43,7 @@ export const DEFAULT_VIEW: ViewState = {
   sort: { id: 'name', desc: false },
   stateFilter: 'all',
   tag: null,
+  backupFilter: 'all',
   query: '',
   vmId: null,
 };
@@ -77,6 +83,7 @@ export function parseViewState(search: string): ViewState {
   const params = new URLSearchParams(search);
   const state = params.get('state');
   const tag = params.get('tag');
+  const backup = params.get('backup');
   const vmId = params.get('vm');
 
   return {
@@ -84,6 +91,7 @@ export function parseViewState(search: string): ViewState {
     sort: parseSort(params.get('sort')),
     stateFilter: isOneOf(STATE_FILTERS, state) ? state : DEFAULT_VIEW.stateFilter,
     tag: tag !== null && TAG_PATTERN.test(tag) ? tag : null,
+    backupFilter: isOneOf(BACKUP_FILTERS, backup) ? backup : DEFAULT_VIEW.backupFilter,
     query: params.get('q')?.slice(0, 100) ?? '',
     vmId: vmId !== null && VM_ID_PATTERN.test(vmId) ? vmId : null,
   };
@@ -99,6 +107,7 @@ export function serializeViewState(view: ViewState): string {
   }
   if (view.stateFilter !== DEFAULT_VIEW.stateFilter) params.set('state', view.stateFilter);
   if (view.tag) params.set('tag', view.tag);
+  if (view.backupFilter !== DEFAULT_VIEW.backupFilter) params.set('backup', view.backupFilter);
   if (view.query) params.set('q', view.query);
   if (view.vmId) params.set('vm', view.vmId);
 

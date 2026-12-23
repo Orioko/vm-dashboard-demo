@@ -24,6 +24,14 @@ function tagsFor(index) {
   return tags.sort();
 }
 
+const HOUR_MS = 3_600_000;
+
+function lastBackupFor(index, now) {
+  if (index % 13 === 0) return 'never';
+  if (index % 10 === 0) return now - (9 + (index % 30)) * 24 * HOUR_MS;
+  return now - (2 + (index % 7)) * HOUR_MS;
+}
+
 export function createInventory(count, random) {
   const pick = createPicker(random);
   const vms = new Map();
@@ -48,6 +56,7 @@ export function createInventory(count, random) {
       cpuUsage: running ? Math.round(random() * 100) : 0,
       memoryMb: pick(MEMORY_SIZES_MB),
       memoryUsage: running ? Math.round(random() * 100) : 0,
+      lastBackup: lastBackupFor(i, Date.now()),
       updatedAt: Date.now(),
     });
   }

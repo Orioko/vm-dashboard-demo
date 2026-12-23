@@ -15,6 +15,7 @@ const vm = (overrides: Partial<Vm>): Vm => ({
   cpuUsage: 10,
   memoryMb: 4096,
   memoryUsage: 20,
+  lastBackup: 'unknown',
   updatedAt: 0,
   ...overrides,
 });
@@ -39,7 +40,7 @@ describe('matchesScope', () => {
 });
 
 const filter = (filters: Partial<VmFilters>) =>
-  filterVms(inventory, { query: '', stateFilter: 'all', tag: null, ...filters });
+  filterVms(inventory, { query: '', stateFilter: 'all', tag: null, backupFilter: 'all', ...filters });
 
 describe('filterVms', () => {
   it('returns the same array when nothing filters', () => {
@@ -56,6 +57,16 @@ describe('filterVms', () => {
     expect(filter({ tag: 'prod' }).map((item) => item.id)).toEqual(['1']);
     expect(filter({ query: 'prod' }).map((item) => item.id)).toEqual(['1', '2']);
     expect(filter({ tag: 'prod', stateFilter: 'stopped' })).toEqual([]);
+  });
+
+  it('finds machines without a backup or with an old one, but not those it knows nothing about', () => {
+    const now = 100 * 86_400_000;
+    const vms = (['never', 'unknown', now - 1000, 0] as const).map((lastBackup, i) => vm({ id: `${i}`, lastBackup }));
+    const ids = (backupFilter: VmFilters['backupFilter']) =>
+      filterVms(vms, { query: '', stateFilter: 'all', tag: null, backupFilter }, now).map((item) => item.id);
+
+    expect(ids('none')).toEqual(['0']);
+    expect(ids('old')).toEqual(['3']);
   });
 
   it('combines the search with the state filter', () => {
