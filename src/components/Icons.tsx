@@ -72,6 +72,12 @@ export const StopIcon = (props: IconProps) => (
   </svg>
 );
 
+export const BoltIcon = (props: IconProps) => (
+  <svg {...base(props)}>
+    <path d="M9.2 1.5L3.5 9h4l-.7 5.5L12.5 7h-4z" fill="currentColor" stroke="none" />
+  </svg>
+);
+
 export const PauseIcon = (props: IconProps) => (
   <svg {...base(props)}>
     <path d="M5 3.5v9M11 3.5v9" strokeWidth={2.5} strokeLinecap="butt" />

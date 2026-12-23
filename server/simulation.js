@@ -4,6 +4,7 @@ const TRANSITIONS = {
   start: { from: ['stopped', 'paused', 'error'], during: 'starting', to: 'running' },
   stop: { from: ['running', 'error'], during: 'stopping', to: 'stopped' },
   reboot: { from: ['running'], during: 'rebooting', to: 'running' },
+  forceStop: { from: ['running', 'paused', 'stopping', 'error'], during: 'stopping', to: 'stopped' },
 };
 
 const DEFAULT_FAILURE_CHANCE = 0.015;
@@ -45,6 +46,15 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
     }
   }
 
+  function interruptTasks(vmId) {
+    for (const task of activeTasks.values()) {
+      if (task.vmId !== vmId) continue;
+      Object.assign(task, { status: 'failed', error: 'Interrupted by a forced stop' });
+      finishTask(task);
+      emitTask(task);
+    }
+  }
+
   function startTasks(vmIds, action, initiator) {
     const transition = TRANSITIONS[action];
     const tasks = [];
@@ -61,6 +71,8 @@ export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FA
         rejected.push({ vmId, reason: `Cannot ${action} a VM that is ${vm.status}` });
         continue;
       }
+
+      if (action === 'forceStop') interruptTasks(vmId);
 
       const task = {
         id: `task-${++taskCounter}`,

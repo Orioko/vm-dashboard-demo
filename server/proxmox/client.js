@@ -35,10 +35,16 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
   const commandAgent = new Agent({ keepAlive: false, ...tls });
   const headers = { Authorization: `PVEAPIToken=${tokenId}=${tokenSecret}`, Accept: 'application/json' };
 
-  function send(method, path) {
+  function send(method, path, params) {
     return new Promise((resolve, reject) => {
       const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-      const options = { method, agent: method === 'GET' ? agent : commandAgent, headers, signal };
+      const body = params && new URLSearchParams(params).toString();
+      const options = {
+        method,
+        agent: method === 'GET' ? agent : commandAgent,
+        headers: body ? { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' } : headers,
+        signal,
+      };
       const req = request(new URL(`/api2/json${path}`, url), options, async (res) => {
         try {
           const chunks = [];
@@ -49,13 +55,13 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
         }
       });
       req.on('error', (error) => reject(Object.assign(error, { staleSocket: req.reusedSocket })));
-      req.end();
+      req.end(body);
     });
   }
 
-  async function exchange(method, path) {
+  async function exchange(method, path, params) {
     try {
-      return await send(method, path).catch((error) => {
+      return await send(method, path, params).catch((error) => {
         // Proxmox closes idle connections after a few seconds, sometimes just as the next request goes out.
         if (method === 'GET' && error.staleSocket && error.code === 'ECONNRESET') return send(method, path);
         throw error;
@@ -81,8 +87,8 @@ export function createProxmoxClient({ url, tokenId, tokenSecret, ca, insecureTls
 
   // Starts a Proxmox task and returns its id. `answered` on an error means that the command was refused;
   // without it nobody knows whether the command was carried out.
-  async function post(path) {
-    const response = await exchange('POST', path);
+  async function post(path, params) {
+    const response = await exchange('POST', path, params);
     if (response.status !== 200) throw Object.assign(new Error(describeRefusal(response)), { answered: true });
 
     const taskId = readData(response);

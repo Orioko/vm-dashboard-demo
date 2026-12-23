@@ -128,3 +128,29 @@ describe('an outage of Proxmox', () => {
     expect(messages).toEqual([]);
   });
 });
+
+describe('a shutdown that fails', () => {
+  const shutdown = { id: 't1', action: 'qmshutdown', status: 'failed', error: 'timeout', startedAt: 1000 };
+  beforeEach(() => source('ok'));
+
+  it('is reported after a pause', () => {
+    task(shutdown);
+    expect(messages).toEqual([]);
+    vi.advanceTimersByTime(15_000);
+    expect(messages).toEqual(['⚠️ Shut down virtual machine failed on name-1: timeout']);
+  });
+
+  it('is not reported when a forced stop interrupted it', () => {
+    task(shutdown);
+    task({ id: 't2', status: 'succeeded', startedAt: 2000 });
+    vi.advanceTimersByTime(60_000);
+    expect(messages).toEqual([]);
+  });
+
+  it('is reported when the forced stop was before it', () => {
+    task({ id: 't2', status: 'succeeded', startedAt: 500 });
+    task(shutdown);
+    vi.advanceTimersByTime(15_000);
+    expect(messages).toHaveLength(1);
+  });
+});

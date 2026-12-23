@@ -12,6 +12,8 @@ const CONSEQUENCES = {
   start: null,
   stop: 'The guest systems will shut down and their services will stop.',
   reboot: 'The guest systems will restart and their services will be interrupted.',
+  forceStop:
+    'This is like pulling the plug: the guest systems get no chance to save, and data can be lost. Use it when a normal shutdown does not work.',
 };
 
 interface ConfirmActionDialogProps {
@@ -68,7 +70,11 @@ export function ConfirmActionDialog({ plan, onConfirm, onCancel }: ConfirmAction
         <button type="button" className="confirm__button" autoFocus onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="confirm__button confirm__button--primary" onClick={onConfirm}>
+        <button
+          type="button"
+          className={`confirm__button confirm__button--${action === 'forceStop' ? 'danger' : 'primary'}`}
+          onClick={onConfirm}
+        >
           {label}
         </button>
       </div>

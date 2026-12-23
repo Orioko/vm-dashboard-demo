@@ -76,7 +76,7 @@ The server speaks plain HTTP. To open it to a network, put it behind a reverse p
 
 ### Power actions
 
-With `PROXMOX_ALLOW_ACTIONS=1` operators can power on, shut down and restart guests, up to 100 at a time.
+With `PROXMOX_ALLOW_ACTIONS=1` operators can power on, shut down, restart and force-stop guests, up to 100 at a time.
 
 The token needs the `VM.PowerMgmt` privilege in addition to `PVEAuditor`. Assign both roles on the same path, because a role on `/vms` would replace the one inherited from `/`:
 
@@ -87,11 +87,11 @@ pveum acl modify / --tokens 'dashboard@pve!read' --roles PVEAuditor,DashboardOpe
 ```
 
 - The server does not start with actions allowed unless the login is on, so every action has an author.
-- The UI asks for confirmation before shutting down or restarting, and before any action on several machines, and lists the machines it will affect.
+- The UI asks for confirmation before shutting down, restarting or forcing a stop, and before any action on several machines, and lists the machines it will affect.
 - Each action is written to the audit log, one JSON object per line: who asked, for which guest, and whether Proxmox accepted it. The request is recorded before it is sent; if that fails, nothing is sent. The outcome of an accepted task is in **Recent tasks** and in the Proxmox task log.
 - Proxmox sees one token for all users. **Started by** in Recent tasks shows the dashboard user instead.
 
-Shutting down asks the guest system to stop, so it fails after a timeout if the guest does not react. There is no forced power-off.
+Shutting down asks the guest system to stop, so it fails after a timeout if the guest does not react. **Force stop** cuts the power instead, and data the guest has not saved can be lost. It also works while a shutdown started from the dashboard is still waiting: that shutdown is cancelled (this needs a Proxmox VE version with the `overrule-shutdown` option, and does not apply to guests managed by HA). A guest that hangs during a restart can be forced once Proxmox gives up on the restart.
 
 ### Notifications in Telegram
 

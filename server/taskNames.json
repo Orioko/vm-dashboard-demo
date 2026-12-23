@@ -2,6 +2,7 @@
   "start": "Power on virtual machine",
   "stop": "Shut down virtual machine",
   "reboot": "Restart virtual machine",
+  "forceStop": "Stop virtual machine",
   "qmcreate": "Create virtual machine",
   "qmclone": "Clone virtual machine",
   "qmdestroy": "Destroy virtual machine",
