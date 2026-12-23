@@ -20,7 +20,6 @@ export function mockVmDetails(vm, now = Date.now()) {
     cpuCount: 2 ** (1 + (seed % 4)),
     startedAt: vm.status === 'running' ? now - (1 + (seed % 90)) * (DAY_MS / 3) : null,
     startOnBoot: seed % 3 !== 0,
-    tags: [vm.name.split('-')[0], seed % 2 ? 'production' : 'staging'],
     description: null,
     disks: [{ name: 'scsi0', storage: 'ceph-ssd', size: `${32 * (1 + (seed % 8))}G` }],
     networks: [

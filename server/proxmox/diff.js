@@ -1,5 +1,8 @@
+const sameValue = (a, b) =>
+  Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((item, i) => item === b[i]) : a === b;
+
 function changedFields(previous, next) {
-  return Object.fromEntries(Object.entries(next).filter(([key, value]) => previous[key] !== value));
+  return Object.fromEntries(Object.entries(next).filter(([key, value]) => !sameValue(previous[key], value)));
 }
 
 export function diffVms(current, next, now) {

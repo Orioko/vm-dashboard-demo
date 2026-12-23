@@ -24,6 +24,7 @@ import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { GridFooter } from './GridFooter';
 import { getGridCommand, getPageSize, includeIndex } from './gridNavigation';
 import { GridHeader } from './GridHeader';
+import { countTags } from './tagOptions';
 import { useGridFocus } from './useGridFocus';
 import { useRowSelection } from './useRowSelection';
 import { useVmActions } from './useVmActions';
@@ -44,6 +45,13 @@ const columns: (ColumnDef<Vm> & { id: SortableColumn })[] = [
   { id: 'host', accessorKey: 'host', header: 'Node' },
   { id: 'ipAddress', accessorKey: 'ipAddress', header: 'IP address', sortingFn: 'alphanumeric' },
   { id: 'os', accessorKey: 'os', header: 'Guest OS', sortingFn: 'alphanumeric' },
+  {
+    id: 'tags',
+    accessorFn: (vm) => vm.tags.join(' ') || undefined,
+    header: 'Tags',
+    sortingFn: 'alphanumeric',
+    sortUndefined: 'last',
+  },
   { id: 'cpuUsage', accessorKey: 'cpuUsage', header: 'CPU' },
   { id: 'memoryUsage', accessorKey: 'memoryUsage', header: 'Memory' },
 ];
@@ -80,7 +88,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const sourceReady = useAppSelector((state) => state.vms.source?.status === 'ok');
   const loadError = useAppSelector((state) => state.vms.error);
 
-  const { scope, stateFilter } = view;
+  const { scope, stateFilter, tag } = view;
   const deferredQuery = useDeferredValue(view.query);
   const { rowSelection, setRowSelection, toggle, selectOnly, selectRange, replace, add, clear } = useRowSelection();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -89,7 +97,11 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const liveOrder = METRIC_COLUMNS.has(view.sort.id);
   const vms = useVmList(liveOrder ? METRIC_SORT_REFRESH_MS : null);
   const scoped = useMemo(() => vms.filter((vm) => matchesScope(vm, scope)), [vms, scope]);
-  const filtered = useMemo(() => filterVms(scoped, deferredQuery, stateFilter), [scoped, deferredQuery, stateFilter]);
+  const filtered = useMemo(
+    () => filterVms(scoped, { query: deferredQuery, stateFilter, tag }),
+    [scoped, deferredQuery, stateFilter, tag],
+  );
+  const tagOptions = useMemo(() => countTags(scoped, tag), [scoped, tag]);
 
   const onSortingChange: OnChangeFn<SortingState> = (updater) => {
     const [first] = typeof updater === 'function' ? updater(sorting) : updater;
@@ -142,6 +154,11 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   );
 
   const openVm = useCallback((id: string) => onViewChange({ vmId: id }, 'push'), [onViewChange]);
+
+  const toggleTag = useCallback(
+    (next: string) => onViewChange({ tag: next === tag ? null : next }),
+    [onViewChange, tag],
+  );
 
   const menuContext = useLatest({ selectedIds, requestedVmIds, scope, readOnly, maxVmsPerAction });
 
@@ -226,9 +243,12 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
         readOnly={readOnly}
         isActionAvailable={(action) => canRunAction(selectedVms, requestedVmIds, action, maxVmsPerAction)}
         stateFilter={stateFilter}
+        tag={tag}
+        tagOptions={tagOptions}
         query={view.query}
         onAction={(action) => requestAction(selectedIds, action)}
         onStateFilterChange={(value) => onViewChange({ stateFilter: value })}
+        onTagChange={(value) => onViewChange({ tag: value })}
         onQueryChange={(query) => onViewChange({ query })}
       />
 
@@ -261,12 +281,14 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
                 offset={item.start - HEADER_HEIGHT}
                 selected={rowSelection[id] === true}
                 requested={requestedVmIds[id] === true}
+                activeTag={tag}
                 focusable={item.index === focusableIndex}
                 onToggle={toggle}
                 onRowClick={onRowClick}
                 onFocusRow={activateRow}
                 onOpenMenu={openMenu}
                 onOpenVm={openVm}
+                onTagSelect={toggleTag}
               />
             );
           })}

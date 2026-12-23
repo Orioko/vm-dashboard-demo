@@ -2,6 +2,7 @@ import { memo, type MouseEvent, useEffect } from 'react';
 
 import { metrics } from '../../metrics';
 import { useAppSelector } from '../../store';
+import { TagList } from '../TagList';
 import { UsageBar } from '../UsageBar';
 import { VmState } from '../VmState';
 
@@ -13,12 +14,14 @@ interface VmRowProps {
   offset: number;
   selected: boolean;
   requested: boolean;
+  activeTag: string | null;
   focusable: boolean;
   onToggle: (id: string) => void;
   onRowClick: (id: string, modifiers: RowClickModifiers) => void;
   onFocusRow: (id: string, index: number) => void;
   onOpenMenu: (id: string, x: number, y: number) => void;
   onOpenVm: (id: string) => void;
+  onTagSelect: (tag: string) => void;
 }
 
 const formatMemory = (mb: number) => `of ${Number((mb / 1024).toFixed(1))} GB`;
@@ -29,12 +32,14 @@ export const VmRow = memo(function VmRow({
   offset,
   selected,
   requested,
+  activeTag,
   focusable,
   onToggle,
   onRowClick,
   onFocusRow,
   onOpenMenu,
   onOpenVm,
+  onTagSelect,
 }: VmRowProps) {
   const vm = useAppSelector((state) => state.vms.entities[id]);
 
@@ -101,6 +106,9 @@ export const VmRow = memo(function VmRow({
       </div>
       <div role="gridcell" className="grid__cell grid__cell--muted">
         {vm.os ?? '—'}
+      </div>
+      <div role="gridcell" className="grid__cell">
+        <TagList tags={vm.tags} activeTag={activeTag} limit={2} tabIndex={-1} onSelect={onTagSelect} />
       </div>
       <div role="gridcell" className="grid__cell">
         <UsageBar value={vm.cpuUsage} label={`CPU usage of ${vm.name}`} />

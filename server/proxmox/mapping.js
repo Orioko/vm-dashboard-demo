@@ -1,3 +1,5 @@
+import { readTags } from './tags.js';
+
 const BYTES_PER_MB = 1024 * 1024;
 
 const GUEST_OS_NAMES = {
@@ -48,6 +50,7 @@ export function toVm(resource, { clusterName, details }) {
     host: resource.node,
     ipAddress: running ? (details?.ipAddress ?? null) : null,
     os: details?.os ?? null,
+    tags: readTags(resource.tags),
     status,
     cpuUsage: running ? percent(resource.cpu ?? 0, 1) : 0,
     memoryMb: Math.round((resource.maxmem ?? 0) / BYTES_PER_MB),

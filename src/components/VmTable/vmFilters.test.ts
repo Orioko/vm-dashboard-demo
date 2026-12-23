@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Vm } from '../../types';
-import { filterVms, matchesScope, scopeTitle } from './vmFilters';
+import { filterVms, matchesScope, scopeTitle, type VmFilters } from './vmFilters';
 
 const vm = (overrides: Partial<Vm>): Vm => ({
   id: 'vm-00001',
@@ -10,6 +10,7 @@ const vm = (overrides: Partial<Vm>): Vm => ({
   host: 'node-01',
   ipAddress: '10.10.0.3',
   os: 'Debian 12',
+  tags: [],
   status: 'running',
   cpuUsage: 10,
   memoryMb: 4096,
@@ -19,8 +20,8 @@ const vm = (overrides: Partial<Vm>): Vm => ({
 });
 
 const inventory = [
-  vm({ id: '1', name: 'web-00001', host: 'node-01', ipAddress: '10.10.0.3', status: 'running' }),
-  vm({ id: '2', name: 'db-00002', host: 'node-02', ipAddress: '10.10.0.4', status: 'stopped' }),
+  vm({ id: '1', name: 'web-00001', host: 'node-01', ipAddress: '10.10.0.3', status: 'running', tags: ['prod', 'web'] }),
+  vm({ id: '2', name: 'db-00002', host: 'node-02', ipAddress: '10.10.0.4', status: 'stopped', tags: ['Prod-db'] }),
   vm({ id: '3', name: 'cache-00003', host: 'node-33', cluster: 'cluster-b', ipAddress: '10.11.0.5', status: 'error' }),
 ];
 
@@ -37,19 +38,28 @@ describe('matchesScope', () => {
   });
 });
 
+const filter = (filters: Partial<VmFilters>) =>
+  filterVms(inventory, { query: '', stateFilter: 'all', tag: null, ...filters });
+
 describe('filterVms', () => {
   it('returns the same array when nothing filters', () => {
-    expect(filterVms(inventory, '  ', 'all')).toBe(inventory);
+    expect(filter({ query: '  ' })).toBe(inventory);
   });
 
   it('searches by name, node and IP prefix, case-insensitively', () => {
-    expect(filterVms(inventory, 'DB', 'all').map((item) => item.id)).toEqual(['2']);
-    expect(filterVms(inventory, 'node-33', 'all').map((item) => item.id)).toEqual(['3']);
-    expect(filterVms(inventory, '10.10.', 'all').map((item) => item.id)).toEqual(['1', '2']);
+    expect(filter({ query: 'DB' }).map((item) => item.id)).toEqual(['2']);
+    expect(filter({ query: 'node-33' }).map((item) => item.id)).toEqual(['3']);
+    expect(filter({ query: '10.10.' }).map((item) => item.id)).toEqual(['1', '2']);
+  });
+
+  it('filters by an exact tag and searches in part of it', () => {
+    expect(filter({ tag: 'prod' }).map((item) => item.id)).toEqual(['1']);
+    expect(filter({ query: 'prod' }).map((item) => item.id)).toEqual(['1', '2']);
+    expect(filter({ tag: 'prod', stateFilter: 'stopped' })).toEqual([]);
   });
 
   it('combines the search with the state filter', () => {
-    expect(filterVms(inventory, '10.10.', 'stopped').map((item) => item.id)).toEqual(['2']);
+    expect(filter({ query: '10.10.', stateFilter: 'stopped' }).map((item) => item.id)).toEqual(['2']);
   });
 });
 

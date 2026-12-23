@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { useViewState } from '../hooks/useViewState';
 import { useRealtime } from '../realtime/useRealtime';
-import { scopeToParam } from '../viewState';
+import { DEFAULT_VIEW, scopeToParam } from '../viewState';
 import { AppAlerts } from './AppAlerts';
 import { InventoryTree } from './InventoryTree';
 import { Masthead } from './Masthead';
@@ -27,7 +27,12 @@ export function Dashboard() {
         <InventoryTree scope={view.scope} onScopeChange={(scope) => updateView({ scope, vmId: null }, 'push')} />
         <main className="content">
           {view.vmId ? (
-            <VmPage key={view.vmId} vmId={view.vmId} onClose={() => updateView({ vmId: null }, 'push')} />
+            <VmPage
+              key={view.vmId}
+              vmId={view.vmId}
+              onClose={() => updateView({ vmId: null }, 'push')}
+              onTagSelect={(tag) => updateView({ ...DEFAULT_VIEW, sort: view.sort, tag }, 'push')}
+            />
           ) : (
             <VmTable key={scopeToParam(view.scope) ?? 'all'} view={view} onViewChange={updateView} />
           )}

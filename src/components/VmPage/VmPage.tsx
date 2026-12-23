@@ -13,7 +13,13 @@ import { canRunAction, VM_ACTIONS } from '../VmTable/vmActions';
 import { VmFacts } from './VmFacts';
 import { VmMetrics } from './VmMetrics';
 
-export function VmPage({ vmId, onClose }: { vmId: string; onClose: () => void }) {
+interface VmPageProps {
+  vmId: string;
+  onClose: () => void;
+  onTagSelect: (tag: string) => void;
+}
+
+export function VmPage({ vmId, onClose, onTagSelect }: VmPageProps) {
   const vm = useAppSelector((state) => selectVmById(state, vmId));
   const loaded = useAppSelector((state) => state.vms.loadStatus === 'ready');
   const requestedVmIds = useAppSelector((state) => state.tasks.requestedVmIds);
@@ -61,7 +67,7 @@ export function VmPage({ vmId, onClose }: { vmId: string; onClose: () => void })
       )}
       {vm && (
         <>
-          <VmFacts vm={vm} vmPath={vmPath} />
+          <VmFacts vm={vm} vmPath={vmPath} onTagSelect={onTagSelect} />
           <VmMetrics vmPath={vmPath} />
         </>
       )}

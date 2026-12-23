@@ -10,6 +10,7 @@ const vm = (id: string, status: Vm['status']): Vm => ({
   host: 'node-01',
   ipAddress: `10.10.0.${id}`,
   os: 'Debian 12',
+  tags: [],
   status,
   cpuUsage: 0,
   memoryMb: 4096,

@@ -22,6 +22,13 @@ describe('toVm', () => {
     expect(vm).toMatchObject({ status: 'paused', cpuUsage: 0, memoryUsage: 25 });
   });
 
+  it('reads tags, whatever separates them', () => {
+    const tags = (value) => toVm(guest(1, { tags: value }), { clusterName: 'lab' }).tags;
+    expect(tags('prod;web')).toEqual(['prod', 'web']);
+    expect(tags('prod, web;prod')).toEqual(['prod', 'web']);
+    expect(tags(undefined)).toEqual([]);
+  });
+
   it('survives guests without a name or metrics', () => {
     const vm = toVm({ id: 'lxc/7', type: 'lxc', vmid: 7, node: 'pve1', status: 'running' }, { clusterName: 'lab' });
     expect(vm).toMatchObject({ name: 'lxc-7', cpuUsage: 0, memoryUsage: 0, ipAddress: null, os: null });

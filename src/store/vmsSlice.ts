@@ -31,7 +31,7 @@ export interface VmsSnapshot {
 
 export const fetchVmsSnapshot = createAsyncThunk('vms/fetchSnapshot', () => loadJson<VmsSnapshot>('/api/vms'));
 
-const STRUCTURAL_FIELDS: ReadonlyArray<keyof Vm> = ['name', 'cluster', 'host', 'ipAddress', 'os', 'status'];
+const STRUCTURAL_FIELDS: ReadonlyArray<keyof Vm> = ['name', 'cluster', 'host', 'ipAddress', 'os', 'tags', 'status'];
 
 function applyEvent(state: VmsState, event: InventoryEvent): boolean {
   switch (event.type) {
