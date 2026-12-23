@@ -2,6 +2,13 @@ services:
   dashboard:
     build: .
     env_file: .env
+    environment:
+      AUTH_USERS_FILE: /data/users.json
+    volumes:
+      - users:/data
     ports:
       - '127.0.0.1:4000:4000'
     restart: unless-stopped
+
+volumes:
+  users:
