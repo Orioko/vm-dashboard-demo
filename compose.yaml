@@ -1,5 +1,6 @@
 services:
   dashboard:
+    image: ghcr.io/orioko/vm-dashboard-demo:${DASHBOARD_VERSION:-latest}
     build: .
     env_file: .env
     environment:
@@ -7,8 +8,13 @@ services:
       AUDIT_LOG_FILE: /data/audit.jsonl
     volumes:
       - users:/data
+      # With PROXMOX_CA_FILE=/etc/pve-root-ca.pem in .env:
+      # - ./pve-root-ca.pem:/etc/pve-root-ca.pem:ro
     ports:
       - '127.0.0.1:4000:4000'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     restart: unless-stopped
 
 volumes:
