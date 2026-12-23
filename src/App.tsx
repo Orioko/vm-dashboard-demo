@@ -8,11 +8,13 @@ import { StatusBar } from './components/StatusBar';
 import { TasksPanel } from './components/TasksPanel';
 import { VmTable } from './components/VmTable/VmTable';
 import { useViewState } from './hooks/useViewState';
+import { useAppSelector } from './store';
 import { useRealtime } from './realtime/useRealtime';
 import { scopeToParam } from './viewState';
 
 export function App() {
   const [batching, setBatching] = useState(true);
+  const backendName = useAppSelector((state) => state.vms.backend?.name);
   const [view, updateView] = useViewState();
   useRealtime({ batching });
 
@@ -25,8 +27,12 @@ export function App() {
           <rect x="1" y="11" width="14" height="3" rx="0.5" />
         </svg>
         <span className="masthead__title">VM Dashboard</span>
-        <span className="masthead__divider" aria-hidden />
-        <span className="masthead__context">Demo inventory</span>
+        {backendName && (
+          <>
+            <span className="masthead__divider" aria-hidden />
+            <span className="masthead__context">{backendName}</span>
+          </>
+        )}
       </header>
 
       <AppAlerts />

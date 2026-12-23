@@ -8,9 +8,11 @@ const STATE_FILTER_LABELS: Record<StateFilter, string> = {
   stopped: 'Powered off',
   paused: 'Suspended',
   error: 'Error',
+  unknown: 'Unknown',
 };
 
 interface VmToolbarProps {
+  readOnly: boolean;
   isActionAvailable: (action: VmAction) => boolean;
   stateFilter: StateFilter;
   query: string;
@@ -20,6 +22,7 @@ interface VmToolbarProps {
 }
 
 export function VmToolbar({
+  readOnly,
   isActionAvailable,
   stateFilter,
   query,
@@ -30,18 +33,20 @@ export function VmToolbar({
   return (
     <div className="toolbar" role="toolbar" aria-label="Virtual machine actions">
       <div className="toolbar__group">
-        {VM_ACTIONS.map(({ action, label, icon }) => (
-          <button
-            key={action}
-            type="button"
-            className="tool-button"
-            disabled={!isActionAvailable(action)}
-            onClick={() => onAction(action)}
-          >
-            {icon}
-            {label}
-          </button>
-        ))}
+        {readOnly && <span className="toolbar__note">Read-only connection</span>}
+        {!readOnly &&
+          VM_ACTIONS.map(({ action, label, icon }) => (
+            <button
+              key={action}
+              type="button"
+              className="tool-button"
+              disabled={!isActionAvailable(action)}
+              onClick={() => onAction(action)}
+            >
+              {icon}
+              {label}
+            </button>
+          ))}
       </div>
       <div className="toolbar__group toolbar__group--filters">
         <select

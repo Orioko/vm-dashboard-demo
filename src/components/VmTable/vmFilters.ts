@@ -14,7 +14,10 @@ export function filterVms(vms: Vm[], query: string, stateFilter: StateFilter) {
   return vms.filter(
     (vm) =>
       (stateFilter === 'all' || vm.status === stateFilter) &&
-      (!needle || vm.name.includes(needle) || vm.ipAddress.startsWith(needle) || vm.host.includes(needle)),
+      (!needle ||
+        vm.name.toLowerCase().includes(needle) ||
+        vm.ipAddress?.startsWith(needle) ||
+        vm.host.toLowerCase().includes(needle)),
   );
 }
 

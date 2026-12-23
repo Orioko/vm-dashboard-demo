@@ -5,11 +5,14 @@ import { resync } from '../store/resync';
 import { actionErrorDismissed } from '../store/tasksSlice';
 import { AlertIcon, ErrorIcon } from './Icons';
 
+const formatTime = (timestamp: number) => new Date(timestamp).toLocaleTimeString('en-GB');
+
 export function AppAlerts() {
   const dispatch = useAppDispatch();
   const connection = useAppSelector((state) => state.connection.status);
   const hasData = useAppSelector((state) => state.vms.ids.length > 0);
   const loadError = useAppSelector((state) => (state.vms.loadStatus === 'failed' ? state.vms.error : null));
+  const source = useAppSelector((state) => state.vms.source);
   const actionError = useAppSelector((state) => state.tasks.actionError);
 
   return (
@@ -18,6 +21,18 @@ export function AppAlerts() {
         <div className="app-alert app-alert--warning" role="alert">
           <AlertIcon />
           <span>Connection to the server was lost. The inventory may be out of date. Reconnecting…</span>
+        </div>
+      )}
+      {connection === 'open' && source?.status === 'unreachable' && (
+        <div className="app-alert app-alert--warning" role="alert">
+          <AlertIcon />
+          <span>
+            {source.error}.{' '}
+            {source.lastSuccessAt
+              ? `Showing the inventory as of ${formatTime(source.lastSuccessAt)}.`
+              : 'No data has been received yet.'}{' '}
+            Retrying…
+          </span>
         </div>
       )}
       {connection === 'open' && loadError && (

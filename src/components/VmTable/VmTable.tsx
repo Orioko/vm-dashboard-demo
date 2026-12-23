@@ -40,19 +40,21 @@ const columns: (ColumnDef<Vm> & { id: SortableColumn })[] = [
   { id: 'name', accessorKey: 'name', header: 'Name' },
   { id: 'status', accessorKey: 'status', header: 'State' },
   { id: 'host', accessorKey: 'host', header: 'Node' },
-  { id: 'ipAddress', accessorKey: 'ipAddress', header: 'IP address' },
-  { id: 'os', accessorKey: 'os', header: 'Guest OS' },
+  { id: 'ipAddress', accessorKey: 'ipAddress', header: 'IP address', sortingFn: 'alphanumeric' },
+  { id: 'os', accessorKey: 'os', header: 'Guest OS', sortingFn: 'alphanumeric' },
   { id: 'cpuUsage', accessorKey: 'cpuUsage', header: 'CPU' },
   { id: 'memoryUsage', accessorKey: 'memoryUsage', header: 'Memory' },
 ];
 
 const isSortable = (id: string): id is SortableColumn => (SORTABLE_COLUMNS as readonly string[]).includes(id);
 
-function getEmptyMessage(loadStatus: string, loadError: string | null, inventoryLoaded: boolean) {
+function getEmptyMessage(loadStatus: string, loadError: string | null, inventoryLoaded: boolean, sourceReady: boolean) {
   if (inventoryLoaded) return 'No virtual machines match the current filters.';
   if (loadStatus === 'failed') return `Could not load the inventory: ${loadError}`;
   if (loadStatus === 'idle') return 'Connecting to the server…';
-  return 'Loading inventory…';
+  if (loadStatus === 'loading') return 'Loading inventory…';
+  if (!sourceReady) return 'Waiting for the first data from the virtualization platform…';
+  return 'The inventory is empty. If you expected virtual machines here, check the permissions of the API token.';
 }
 
 interface MenuState {
@@ -70,7 +72,9 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const requestedVmIds = useAppSelector((state) => state.tasks.requestedVmIds);
+  const readOnly = useAppSelector((state) => state.vms.backend?.readOnly ?? false);
   const loadStatus = useAppSelector((state) => state.vms.loadStatus);
+  const sourceReady = useAppSelector((state) => state.vms.source?.status === 'ok');
   const loadError = useAppSelector((state) => state.vms.error);
 
   const { scope, stateFilter } = view;
@@ -139,7 +143,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
     [latestRows, selectOnly, selectRange, toggle],
   );
 
-  const menuContext = useLatest({ selectedIds, requestedVmIds, scope });
+  const menuContext = useLatest({ selectedIds, requestedVmIds, scope, readOnly });
 
   const openMenu = useCallback(
     (id: string, x: number, y: number) => {
@@ -151,6 +155,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
       const items = buildVmMenuItems({
         targets: targetIds.map((targetId) => entities[targetId]).filter(Boolean),
         requestedVmIds: requested,
+        readOnly: menuContext.current.readOnly,
         canShowNode: currentScope.kind !== 'node',
         onAction: (action) => runAction(targetIds, action),
         onCopy: copyToClipboard,
@@ -216,6 +221,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
       </div>
 
       <VmToolbar
+        readOnly={readOnly}
         isActionAvailable={(action) => canRunAction(selectedVms, requestedVmIds, action)}
         stateFilter={stateFilter}
         query={view.query}
@@ -263,7 +269,9 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
           })}
         </div>
 
-        {rows.length === 0 && <p className="grid__empty">{getEmptyMessage(loadStatus, loadError, vms.length > 0)}</p>}
+        {rows.length === 0 && (
+          <p className="grid__empty">{getEmptyMessage(loadStatus, loadError, vms.length > 0, sourceReady)}</p>
+        )}
       </div>
 
       <GridFooter

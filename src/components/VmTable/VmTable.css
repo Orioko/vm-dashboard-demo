@@ -38,6 +38,10 @@
   gap: 4px;
 }
 
+.toolbar__note {
+  color: var(--text-muted);
+}
+
 .toolbar__group--filters {
   gap: 8px;
 }

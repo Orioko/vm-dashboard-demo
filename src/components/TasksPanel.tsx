@@ -4,16 +4,11 @@ import { useState } from 'react';
 
 import { useAppSelector } from '../store';
 import { selectAllTasks } from '../store/tasksSlice';
-import type { Task, VmAction } from '../types';
-import { CheckIcon, ChevronIcon, ErrorIcon } from './Icons';
+import type { Task } from '../types';
+import { AlertIcon, CheckIcon, ChevronIcon, ErrorIcon, SpinnerIcon } from './Icons';
+import { taskName } from './taskNames';
 
 const VISIBLE_TASKS = 50;
-
-const TASK_NAMES: Record<VmAction, string> = {
-  start: 'Power on virtual machine',
-  stop: 'Shut down virtual machine',
-  reboot: 'Restart virtual machine',
-};
 
 const formatTime = (timestamp: number | null) =>
   timestamp === null
@@ -39,12 +34,30 @@ function TaskStatus({ task }: { task: Task }) {
     );
   }
 
+  if (task.status === 'unknown') {
+    return (
+      <span className="task-status">
+        <AlertIcon />
+        Outcome unknown
+      </span>
+    );
+  }
+
+  if (task.progress === null) {
+    return (
+      <span className="task-status">
+        <SpinnerIcon />
+        Running…
+      </span>
+    );
+  }
+
   return (
     <span className="task-status">
       <span
         className="task-progress"
         role="progressbar"
-        aria-label={`${TASK_NAMES[task.action]} ${task.vmName}`}
+        aria-label={`${taskName(task.action)} ${task.vmName}`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={task.progress}
@@ -59,6 +72,7 @@ function TaskStatus({ task }: { task: Task }) {
 export function TasksPanel() {
   const [expanded, setExpanded] = useState(true);
   const tasks = useAppSelector(selectAllTasks);
+  const readOnly = useAppSelector((state) => state.vms.backend?.readOnly ?? false);
   const running = tasks.filter((task) => task.status === 'running').length;
   const failed = tasks.filter((task) => task.status === 'failed').length;
 
@@ -90,13 +104,13 @@ export function TasksPanel() {
               {tasks.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="tasks-table__empty">
-                    No recent tasks. Select virtual machines and use Power on, Shut down or Restart.
+                    No recent tasks.{!readOnly && ' Select virtual machines and use Power on, Shut down or Restart.'}
                   </td>
                 </tr>
               ) : (
                 tasks.slice(0, VISIBLE_TASKS).map((task) => (
                   <tr key={task.id}>
-                    <td>{TASK_NAMES[task.action]}</td>
+                    <td>{taskName(task.action)}</td>
                     <td className="tasks-table__target">{task.vmName}</td>
                     <td>
                       <TaskStatus task={task} />

@@ -24,8 +24,11 @@ const cpuEvent = (seq: number, id: string, cpuUsage: number): RealtimeEvent => (
   payload: { id, changes: { cpuUsage } },
 });
 
+const backend = { name: 'Lab', readOnly: true, simulation: false };
+const source = { status: 'ok' as const, error: null, lastSuccessAt: 0 };
+
 const snapshotLoaded = (requestId: string, items: Vm[], seq: number) =>
-  fetchVmsSnapshot.fulfilled({ items, seq }, requestId, undefined);
+  fetchVmsSnapshot.fulfilled({ items, seq, backend, source }, requestId, undefined);
 
 describe('vmsSlice: snapshot and event stream', () => {
   it('replays events that arrived while the snapshot was loading, if they are newer than it', () => {
@@ -34,7 +37,7 @@ describe('vmsSlice: snapshot and event stream', () => {
     state = vmsReducer(state, snapshotLoaded('r1', [vm('a', 10)], 10));
 
     expect(state.entities.a.cpuUsage).toBe(90);
-    expect(state.pendingPatches).toEqual([]);
+    expect(state.pendingEvents).toEqual([]);
   });
 
   it('drops events that the snapshot already includes', () => {
@@ -70,6 +73,28 @@ describe('vmsSlice: snapshot and event stream', () => {
       eventsReceived([{ type: 'vm.updated', seq: 12, payload: { id: 'a', changes: { status: 'stopping' } } }]),
     );
     expect(state.structureVersion).toBe(afterSnapshot + 1);
+  });
+
+  it('adds and removes VMs and rebuilds the list each time', () => {
+    let state = vmsReducer(undefined, fetchVmsSnapshot.pending('r1', undefined));
+    state = vmsReducer(state, snapshotLoaded('r1', [vm('a', 10)], 10));
+    const version = state.structureVersion;
+
+    state = vmsReducer(state, eventsReceived([{ type: 'vm.created', seq: 11, payload: vm('b', 5) }]));
+    expect(state.ids).toEqual(['a', 'b']);
+
+    state = vmsReducer(state, eventsReceived([{ type: 'vm.deleted', seq: 12, payload: { id: 'a' } }]));
+    expect(state.ids).toEqual(['b']);
+    expect(state.structureVersion).toBe(version + 2);
+  });
+
+  it('keeps a source failure that is newer than the snapshot', () => {
+    const failure = { status: 'unreachable' as const, error: 'timeout', lastSuccessAt: 0 };
+    let state = vmsReducer(undefined, fetchVmsSnapshot.pending('r1', undefined));
+    state = vmsReducer(state, eventsReceived([{ type: 'source.updated', seq: 11, payload: failure }]));
+    state = vmsReducer(state, snapshotLoaded('r1', [vm('a', 10)], 10));
+
+    expect(state.source).toEqual(failure);
   });
 
   it('ignores a response from an outdated snapshot request', () => {

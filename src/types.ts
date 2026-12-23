@@ -1,12 +1,12 @@
-export type VmStatus = 'running' | 'stopped' | 'paused' | 'starting' | 'stopping' | 'rebooting' | 'error';
+export type VmStatus = 'running' | 'stopped' | 'paused' | 'starting' | 'stopping' | 'rebooting' | 'error' | 'unknown';
 
 export interface Vm {
   id: string;
   name: string;
   cluster: string;
   host: string;
-  ipAddress: string;
-  os: string;
+  ipAddress: string | null;
+  os: string | null;
   status: VmStatus;
   cpuUsage: number;
   memoryMb: number;
@@ -19,24 +19,30 @@ export type VmAction = 'start' | 'stop' | 'reboot';
 export type InventoryScope =
   { kind: 'all' } | { kind: 'cluster'; name: string } | { kind: 'node'; cluster: string; name: string };
 
-export type TaskStatus = 'running' | 'succeeded' | 'failed';
+export type TaskStatus = 'running' | 'succeeded' | 'failed' | 'unknown';
 
 export interface Task {
   id: string;
-  vmId: string;
+  vmId: string | null;
   vmName: string;
-  action: VmAction;
+  action: string;
   status: TaskStatus;
-  progress: number;
+  progress: number | null;
   error: string | null;
   startedAt: number;
   finishedAt: number | null;
 }
 
-export interface VmPatch {
-  id: string;
-  changes: Partial<Vm>;
-  seq: number;
+export interface BackendInfo {
+  name: string;
+  readOnly: boolean;
+  simulation: boolean;
+}
+
+export interface SourceState {
+  status: 'connecting' | 'ok' | 'unreachable';
+  error: string | null;
+  lastSuccessAt: number | null;
 }
 
 export const TRANSITIONAL_STATUSES: ReadonlySet<VmStatus> = new Set(['starting', 'stopping', 'rebooting']);
@@ -49,4 +55,5 @@ export const ALLOWED_ACTIONS: Record<VmStatus, readonly VmAction[]> = {
   starting: [],
   stopping: [],
   rebooting: [],
+  unknown: [],
 };
