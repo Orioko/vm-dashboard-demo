@@ -6,3 +6,6 @@ coverage
 .env.local
 *.pem
 data
+dist-demo
+playwright-report
+test-results

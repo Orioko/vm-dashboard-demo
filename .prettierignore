@@ -2,3 +2,6 @@ dist
 package-lock.json
 docs
 *.md
+dist-demo
+playwright-report
+test-results

@@ -32,7 +32,7 @@ It models the management consoles of virtualization and VDI platforms: the data 
 | Keyboard, mouse and context menus | Roving focus that follows the VM, not the row position, when a live sort reorders the list: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Ctrl+click and Shift+click, Shift+F10 or the Menu key for the context menu. Key handling is a pure function from a key press to a command | [`gridNavigation.ts`](src/components/VmTable/gridNavigation.ts), [`useGridFocus.ts`](src/components/VmTable/useGridFocus.ts), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
 | A demo that needs a backend | The mock API knows nothing about HTTP or sockets. A Node adapter serves it over `http` and `ws`; a Web Worker adapter serves the same code to the static build through `fetch`- and `WebSocket`-shaped objects, so the app has no demo branches | [`mockApi.js`](server/mockApi.js), [`transport.ts`](src/api/transport.ts), [`workerTransport.ts`](src/demo/workerTransport.ts) |
 | A data source that goes away while the socket is fine | The server keeps the last inventory and reports the source as unreachable; the UI says how old the data is. Guests of an offline node are "Unknown", not "Powered off" | [`proxmoxApi.js`](server/proxmox/proxmoxApi.js), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
-| Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races; unit tests for keyboard commands, filters and menu rules | `*.test.ts` |
+| Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races; unit tests for keyboard commands, filters and menu rules; Playwright for what only a browser shows: focus, dialogs, login, reconnects | `*.test.ts`, [`e2e`](e2e) |
 
 The status bar at the bottom shows events, store updates and row renders per second. Toggle **Batch events per frame** to compare: without batching every event becomes a store update; with it there is at most one per frame, however many events arrive. Thanks to per-row subscriptions the page stays responsive either way.
 
@@ -174,6 +174,7 @@ The mock server can be tuned with environment variables:
 | `VM_COUNT` | `10000` | Number of generated VMs |
 | `EVENTS_PER_SECOND` | `500` | Approximate rate of metric updates |
 | `SNAPSHOT_DELAY_MS` | `300` | Artificial latency of `GET /api/vms`, to make the snapshot/stream race visible |
+| `TASK_FAILURE_CHANCE` | `0.015` | Chance that a task fails, for each of its steps |
 | `API_PORT` | `4000` | Port of the mock API |
 
 To run without the Node server, with the backend in a Web Worker as in the live demo:
@@ -181,6 +182,8 @@ To run without the Node server, with the backend in a Web Worker as in the live 
 ```bash
 npm run dev:demo
 ```
+
+The browser tests run the built app against the simulation: `npx playwright install chromium` once, then `npm run test:e2e`. `PLAYWRIGHT_CHANNEL=msedge` or `chrome` uses an installed browser instead.
 
 Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run build:demo`.
 
@@ -217,7 +220,7 @@ Every server event carries a monotonically increasing `seq`. The snapshot report
 
 ## Stack
 
-React 19, TypeScript, Redux Toolkit, TanStack Table, TanStack Virtual, Vite, Vitest, mock-socket, ws, ESLint, Prettier.
+React 19, TypeScript, Redux Toolkit, TanStack Table, TanStack Virtual, Vite, Vitest, Playwright, mock-socket, ws, ESLint, Prettier.
 
 ## License
 

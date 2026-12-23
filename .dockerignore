@@ -12,3 +12,7 @@ server/proxmox/testing
 scripts
 Dockerfile
 compose.yaml
+dist-demo
+playwright-report
+test-results
+e2e

@@ -2,6 +2,7 @@ export interface MockApiOptions {
   vmCount: number;
   eventsPerSecond: number;
   snapshotDelayMs: number;
+  failureChance?: number;
   seed?: number;
 }
 

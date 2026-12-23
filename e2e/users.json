@@ -1,0 +1,4 @@
+{
+  "operator": { "name": "anna", "password": "only-for-browser-tests" },
+  "viewer": { "name": "bob", "password": "only-for-browser-tests" }
+}
