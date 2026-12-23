@@ -1,9 +1,12 @@
 import { parseActionRequest } from '../actionRequest.js';
 import { createHub } from '../hub.js';
 import { json } from '../response.js';
+import { parseVmPath } from '../vmPath.js';
 import { diffTasks, diffVms } from './diff.js';
 import { createGuestDetails } from './guestDetails.js';
 import { isGuest, toTask, toVm, transitionsByVmid, withTransition } from './mapping.js';
+import { toVmDetails } from './vmConfig.js';
+import { toMetrics } from './vmMetrics.js';
 
 const TASKS_LIMIT = 200;
 const MAX_VMS_PER_ACTION = 100;
@@ -128,6 +131,21 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
     clearTimeout(timer);
   }
 
+  async function readVm({ vmId, range }) {
+    const guest = guestsById.get(vmId);
+    if (!guest) return json(404, { error: 'VM not found' });
+
+    const path = `/nodes/${guest.node}/${guest.type}/${guest.vmid}`;
+    try {
+      if (range) {
+        return json(200, { points: toMetrics(await client.get(`${path}/rrddata?timeframe=${range}&cf=AVERAGE`)) });
+      }
+      return json(200, toVmDetails(guest, await client.get(`${path}/config`), now()));
+    } catch (error) {
+      return json(502, { error: error.message });
+    }
+  }
+
   async function handle(method, pathname, body, user = null) {
     if (method === 'GET' && pathname === '/api/vms') {
       const backend = {
@@ -138,6 +156,8 @@ export function createProxmoxApi({ client, pollIntervalMs, actions = null, now =
       };
       return json(200, { items: [...vms.values()], seq: hub.currentSeq(), backend, source });
     }
+    const vmPath = method === 'GET' ? parseVmPath(pathname) : null;
+    if (vmPath) return readVm(vmPath);
     if (method === 'GET' && pathname === '/api/session') return json(200, { authRequired: false, user: null });
     if (method === 'GET' && pathname === '/api/tasks') {
       return json(200, { items: [...tasks.values()], seq: hub.currentSeq() });
