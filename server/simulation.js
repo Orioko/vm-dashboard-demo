@@ -6,7 +6,7 @@ const TRANSITIONS = {
   reboot: { from: ['running'], during: 'rebooting', to: 'running' },
 };
 
-const FAILURE_CHANCE_PER_STEP = 0.015;
+const DEFAULT_FAILURE_CHANCE = 0.015;
 const FAILURE_REASONS = [
   'Host is not responding',
   'Not enough free memory on host',
@@ -17,7 +17,7 @@ const RECENT_TASKS_LIMIT = 200;
 
 const clampPercent = (value) => Math.max(0, Math.min(100, Math.round(value)));
 
-export function createSimulation({ vms, random, emit }) {
+export function createSimulation({ vms, random, emit, failureChance = DEFAULT_FAILURE_CHANCE }) {
   const pick = createPicker(random);
   const ids = [...vms.keys()];
   const activeTasks = new Map();
@@ -96,7 +96,7 @@ export function createSimulation({ vms, random, emit }) {
       const vm = vms.get(task.vmId);
       const transition = TRANSITIONS[task.action];
 
-      if (random() < FAILURE_CHANCE_PER_STEP) {
+      if (random() < failureChance) {
         task.status = 'failed';
         task.error = pick(FAILURE_REASONS);
         finishTask(task);

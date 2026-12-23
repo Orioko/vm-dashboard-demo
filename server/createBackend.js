@@ -24,8 +24,9 @@ export function createBackend(env) {
   const vmCount = Number(env.VM_COUNT ?? 10_000);
   const eventsPerSecond = Number(env.EVENTS_PER_SECOND ?? 500);
   const snapshotDelayMs = Number(env.SNAPSHOT_DELAY_MS ?? 300);
+  const failureChance = env.TASK_FAILURE_CHANCE ? Number(env.TASK_FAILURE_CHANCE) : undefined;
   return {
-    api: createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs }),
+    api: createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, failureChance }),
     simulation: true,
     allowsActions: false,
     description: `simulated inventory, ${vmCount} VMs, ~${eventsPerSecond} events/s`,

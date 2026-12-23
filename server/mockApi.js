@@ -16,13 +16,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const BACKEND = { name: 'Demo inventory', readOnly: false, simulation: true, maxVmsPerAction: MAX_VMS_PER_ACTION };
 const SOURCE = { status: 'ok', error: null, lastSuccessAt: null };
 
-export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed = 42 }) {
+export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, failureChance, seed = 42 }) {
   const random = createRandom(seed);
   const vms = createInventory(vmCount, random);
   const hub = createHub();
   const timers = [];
 
-  const simulation = createSimulation({ vms, random, emit: hub.emit });
+  const simulation = createSimulation({ vms, random, emit: hub.emit, failureChance });
 
   function start() {
     const eventsPerTick = Math.round((eventsPerSecond * TICK_MS) / 1000);
