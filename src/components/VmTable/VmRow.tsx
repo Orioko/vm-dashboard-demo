@@ -1,9 +1,11 @@
-import { memo, useEffect } from 'react';
+import { memo, type MouseEvent, useEffect } from 'react';
 
 import { metrics } from '../../metrics';
 import { useAppSelector } from '../../store';
 import { UsageBar } from '../UsageBar';
 import { VmState } from '../VmState';
+
+export type RowClickModifiers = Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey'>;
 
 interface VmRowProps {
   id: string;
@@ -13,8 +15,8 @@ interface VmRowProps {
   requested: boolean;
   focusable: boolean;
   onToggle: (id: string) => void;
-  onSelectOnly: (id: string) => void;
-  onFocusRow: (index: number) => void;
+  onRowClick: (id: string, modifiers: RowClickModifiers) => void;
+  onFocusRow: (id: string, index: number) => void;
   onOpenMenu: (id: string, x: number, y: number) => void;
 }
 
@@ -28,7 +30,7 @@ export const VmRow = memo(function VmRow({
   requested,
   focusable,
   onToggle,
-  onSelectOnly,
+  onRowClick,
   onFocusRow,
   onOpenMenu,
 }: VmRowProps) {
@@ -46,11 +48,16 @@ export const VmRow = memo(function VmRow({
       aria-rowindex={index + 2}
       aria-selected={selected}
       tabIndex={focusable ? 0 : -1}
-      data-row-index={index}
+      data-row-id={id}
       className={`grid__row${selected ? ' grid__row--selected' : ''}`}
       style={{ transform: `translateY(${offset}px)` }}
-      onClick={() => onSelectOnly(id)}
-      onFocus={() => onFocusRow(index)}
+      onMouseDown={(event) => {
+        if (!event.shiftKey) return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
+      onClick={(event) => onRowClick(id, event)}
+      onFocus={() => onFocusRow(id, index)}
       onContextMenu={(event) => {
         event.preventDefault();
         onOpenMenu(id, event.clientX, event.clientY);

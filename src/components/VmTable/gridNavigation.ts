@@ -56,6 +56,32 @@ export function getGridCommand(
   }
 }
 
+export interface ActiveRow {
+  id: string;
+  index: number;
+}
+
+export function resolveActiveIndex(rows: readonly { id: string }[], active: ActiveRow | null) {
+  if (!active || rows.length === 0) return Math.min(0, rows.length - 1);
+  if (rows[active.index]?.id === active.id) return active.index;
+
+  const moved = rows.findIndex((row) => row.id === active.id);
+  return moved === -1 ? Math.min(active.index, rows.length - 1) : moved;
+}
+
+export function getRangeIds(rows: readonly { id: string }[], anchorId: string, targetId: string) {
+  const anchor = rows.findIndex((row) => row.id === anchorId);
+  const target = rows.findIndex((row) => row.id === targetId);
+  if (anchor === -1 || target === -1) return [targetId];
+
+  return rows.slice(Math.min(anchor, target), Math.max(anchor, target) + 1).map((row) => row.id);
+}
+
+export function includeIndex(indexes: number[], index: number) {
+  if (index < 0 || indexes.includes(index)) return indexes;
+  return [...indexes, index].sort((a, b) => a - b);
+}
+
 export function getPageSize(viewportHeight: number, headerHeight: number, rowHeight: number) {
   return Math.max(1, Math.floor((viewportHeight - headerHeight) / rowHeight) - 1);
 }

@@ -1,7 +1,7 @@
 import { formatCount } from '../../format';
-import { ALLOWED_ACTIONS, type Vm, type VmAction } from '../../types';
+import type { Vm, VmAction } from '../../types';
 import type { MenuItem } from '../ContextMenu';
-import { MAX_VMS_PER_ACTION, VM_ACTIONS } from './vmActions';
+import { canRunAction, VM_ACTIONS } from './vmActions';
 
 export interface VmMenuOptions {
   targets: Vm[];
@@ -22,15 +22,12 @@ export function buildVmMenuItems({
 }: VmMenuOptions): MenuItem[] {
   const single = targets.length === 1 ? targets[0] : null;
   const count = formatCount(targets.length);
-  const allows = (action: VmAction) =>
-    targets.length <= MAX_VMS_PER_ACTION &&
-    targets.some((vm) => !requestedVmIds[vm.id] && ALLOWED_ACTIONS[vm.status].includes(action));
 
   const items: MenuItem[] = VM_ACTIONS.map(({ action, label, icon }) => ({
     id: action,
     label: single ? label : `${label} (${count})`,
     icon,
-    disabled: !allows(action),
+    disabled: !canRunAction(targets, requestedVmIds, action),
     onSelect: () => onAction(action),
   }));
 

@@ -8,7 +8,7 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { type KeyboardEvent, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react';
 
 import { copyToClipboard } from '../../clipboard';
@@ -21,14 +21,14 @@ import type { Vm, VmAction } from '../../types';
 import { SORTABLE_COLUMNS, type SortableColumn, type ViewState } from '../../viewState';
 import { ContextMenu, type MenuItem } from '../ContextMenu';
 import { GridFooter } from './GridFooter';
-import { getGridCommand, getPageSize } from './gridNavigation';
+import { getGridCommand, getPageSize, includeIndex } from './gridNavigation';
 import { GridHeader } from './GridHeader';
 import { useGridFocus } from './useGridFocus';
 import { useRowSelection } from './useRowSelection';
-import { MAX_VMS_PER_ACTION } from './vmActions';
+import { canRunAction } from './vmActions';
 import { filterVms, matchesScope, scopeTitle } from './vmFilters';
 import { buildVmMenuItems } from './vmMenuItems';
-import { VmRow } from './VmRow';
+import { type RowClickModifiers, VmRow } from './VmRow';
 import { VmToolbar } from './VmToolbar';
 
 const ROW_HEIGHT = 32;
@@ -49,9 +49,10 @@ const columns: (ColumnDef<Vm> & { id: SortableColumn })[] = [
 const isSortable = (id: string): id is SortableColumn => (SORTABLE_COLUMNS as readonly string[]).includes(id);
 
 function getEmptyMessage(loadStatus: string, loadError: string | null, inventoryLoaded: boolean) {
+  if (inventoryLoaded) return 'No virtual machines match the current filters.';
   if (loadStatus === 'failed') return `Could not load the inventory: ${loadError}`;
-  if (!inventoryLoaded) return 'Loading inventory…';
-  return 'No virtual machines match the current filters.';
+  if (loadStatus === 'idle') return 'Connecting to the server…';
+  return 'Loading inventory…';
 }
 
 interface MenuState {
@@ -74,7 +75,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
 
   const { scope, stateFilter } = view;
   const deferredQuery = useDeferredValue(view.query);
-  const { rowSelection, setRowSelection, toggle, selectOnly, replace, add, clear } = useRowSelection();
+  const { rowSelection, setRowSelection, toggle, selectOnly, selectRange, replace, add, clear } = useRowSelection();
   const [menu, setMenu] = useState<MenuState | null>(null);
 
   const sorting = useMemo<SortingState>(() => [{ id: view.sort.id, desc: view.sort.desc }], [view.sort]);
@@ -103,6 +104,8 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const rows = table.getRowModel().rows;
   const gridRef = useRef<HTMLDivElement>(null);
 
+  const { focusableIndex, activateRow, focusRow, restoreFocus } = useGridFocus(gridRef, rows);
+
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => gridRef.current,
@@ -111,21 +114,29 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
     scrollMargin: HEADER_HEIGHT,
     scrollPaddingStart: HEADER_HEIGHT,
     getItemKey: (index) => rows[index].id,
+    rangeExtractor: (range) => includeIndex(defaultRangeExtractor(range), focusableIndex),
   });
 
-  const { focusableIndex, setActiveIndex, focusRow, restoreFocus } = useGridFocus(gridRef, rows.length, (index) =>
-    virtualizer.scrollToIndex(index),
-  );
-
-  const selectedIds = useMemo(
-    () => rows.filter((row) => rowSelection[row.id]).map((row) => row.id),
+  const selectedVms = useMemo(
+    () => rows.filter((row) => rowSelection[row.id]).map((row) => row.original),
     [rows, rowSelection],
   );
+  const selectedIds = useMemo(() => selectedVms.map((vm) => vm.id), [selectedVms]);
   const allVisibleSelected = rows.length > 0 && selectedIds.length === rows.length;
 
   const runAction = useCallback(
     (vmIds: string[], action: VmAction) => dispatch(runVmAction({ vmIds, action })),
     [dispatch],
+  );
+
+  const latestRows = useLatest(rows);
+  const onRowClick = useCallback(
+    (id: string, { shiftKey, ctrlKey, metaKey }: RowClickModifiers) => {
+      if (shiftKey) selectRange(latestRows.current, id);
+      else if (ctrlKey || metaKey) toggle(id);
+      else selectOnly(id);
+    },
+    [latestRows, selectOnly, selectRange, toggle],
   );
 
   const menuContext = useLatest({ selectedIds, requestedVmIds, scope });
@@ -173,6 +184,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
     switch (command.kind) {
       case 'move':
         if (command.extendSelection) add([currentId, rows[command.index].id]);
+        virtualizer.scrollToIndex(command.index);
         focusRow(command.index);
         return;
       case 'toggle':
@@ -204,7 +216,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
       </div>
 
       <VmToolbar
-        actionsDisabled={selectedIds.length === 0 || selectedIds.length > MAX_VMS_PER_ACTION}
+        isActionAvailable={(action) => canRunAction(selectedVms, requestedVmIds, action)}
         stateFilter={stateFilter}
         query={view.query}
         onAction={(action) => runAction(selectedIds, action)}
@@ -243,8 +255,8 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
                 requested={requestedVmIds[id] === true}
                 focusable={item.index === focusableIndex}
                 onToggle={toggle}
-                onSelectOnly={selectOnly}
-                onFocusRow={setActiveIndex}
+                onRowClick={onRowClick}
+                onFocusRow={activateRow}
                 onOpenMenu={openMenu}
               />
             );

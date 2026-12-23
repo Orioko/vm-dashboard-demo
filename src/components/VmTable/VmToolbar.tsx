@@ -11,7 +11,7 @@ const STATE_FILTER_LABELS: Record<StateFilter, string> = {
 };
 
 interface VmToolbarProps {
-  actionsDisabled: boolean;
+  isActionAvailable: (action: VmAction) => boolean;
   stateFilter: StateFilter;
   query: string;
   onAction: (action: VmAction) => void;
@@ -20,7 +20,7 @@ interface VmToolbarProps {
 }
 
 export function VmToolbar({
-  actionsDisabled,
+  isActionAvailable,
   stateFilter,
   query,
   onAction,
@@ -35,7 +35,7 @@ export function VmToolbar({
             key={action}
             type="button"
             className="tool-button"
-            disabled={actionsDisabled}
+            disabled={!isActionAvailable(action)}
             onClick={() => onAction(action)}
           >
             {icon}
