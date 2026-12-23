@@ -6,7 +6,7 @@ A fast self-hosted dashboard for [Proxmox VE](https://www.proxmox.com/en/proxmox
 
 **[Try it in the browser →](https://orioko.github.io/vmdeck/)** The demo is a static page with 10,000 simulated machines. It needs no server, and nothing in it is real.
 
-![Selecting virtual machines on a node and powering them on, with live task progress](docs/demo.gif)
+![Powering on three machines of a node with live task progress, then taking a snapshot of another one](docs/demo.gif)
 
 - **Live inventory** of virtual machines and containers in one list: state, address, load and tags, with filters, search and links to any view.
 - **A page for each machine** with its configuration and CPU, memory, network and disk history.

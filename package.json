@@ -1,6 +1,6 @@
 {
   "name": "vmdeck",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A fast self-hosted dashboard for Proxmox VE: live state, load graphs, power actions with an audit log and Telegram alerts.",
   "private": true,
   "type": "module",
