@@ -41,6 +41,8 @@ export function createMockApi({ vmCount, eventsPerSecond, snapshotDelayMs, seed 
       return json(200, snapshot);
     }
 
+    if (method === 'GET' && pathname === '/api/session') return json(200, { authRequired: false, user: null });
+
     if (method === 'GET' && pathname === '/api/tasks') {
       return json(200, { items: simulation.listTasks(), seq: hub.currentSeq() });
     }
