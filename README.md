@@ -55,9 +55,11 @@ The server can read a real Proxmox VE cluster instead of the simulation. It poll
 3. Add a user, start the dashboard and open http://localhost:4000:
 
 ```bash
-docker compose run --build --rm dashboard node server/auth/cli.js add anna --role operator
-docker compose up
+docker compose run --rm dashboard node server/auth/cli.js add anna --role operator
+docker compose up -d
 ```
+
+`compose.yaml` takes the released image for amd64 and arm64, and builds it from the source if there is no release yet. Only `compose.yaml` and `.env` are needed on the server. Users and the audit log are kept in a volume. `DASHBOARD_VERSION=0.2.0` in `.env` pins a version; to update, run `docker compose pull && docker compose up -d`. For a self-signed Proxmox, mount its CA certificate as shown in `compose.yaml`. The dashboard listens on localhost only, see [Users and roles](#users-and-roles) before opening it to a network.
 
 Or without Docker:
 
@@ -143,6 +145,8 @@ npm run telegram -- chats
 npm run telegram -- test
 ```
 
+With Docker, the same commands are `docker compose run --rm dashboard node server/notifications/cli.js chats` and `… test`.
+
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | | Token of the bot; `TELEGRAM_BOT_TOKEN_FILE` reads it from a file |
@@ -179,6 +183,14 @@ npm run dev:demo
 ```
 
 Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`, `npm run build`, `npm run build:demo`.
+
+To try the simulation in a container:
+
+```bash
+docker build -t vm-dashboard . && docker run --rm -p 127.0.0.1:4000:4000 vm-dashboard
+```
+
+A release is a tag on `main` that matches the version in `package.json`, for example `v0.2.0`: GitHub Actions runs all checks, publishes the image and creates the release. `scripts/smoke-image.sh` checks the image itself.
 
 ## Architecture
 
