@@ -2,7 +2,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import type { ConnectionStatus } from '../realtime/socketClient';
 
-export type ResyncReason = 'connected' | 'gap';
+export type ResyncReason = 'connected' | 'gap' | 'manual';
 
 interface ConnectionState {
   status: ConnectionStatus;

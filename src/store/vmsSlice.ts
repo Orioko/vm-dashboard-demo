@@ -1,6 +1,6 @@
 import { createAsyncThunk, createEntityAdapter, createSlice } from '@reduxjs/toolkit';
 
-import { transport } from '../api/transport';
+import { loadJson } from '../api/requestJson';
 import { eventsReceived } from '../realtime/events';
 import type { Vm, VmPatch } from '../types';
 import type { RootState } from './index';
@@ -20,11 +20,9 @@ const initialState = vmsAdapter.getInitialState({
 
 type VmsState = typeof initialState;
 
-export const fetchVmsSnapshot = createAsyncThunk('vms/fetchSnapshot', async () => {
-  const response = await transport.fetch('/api/vms');
-  if (!response.ok) throw new Error(`Snapshot request failed: HTTP ${response.status}`);
-  return (await response.json()) as { items: Vm[]; seq: number };
-});
+export const fetchVmsSnapshot = createAsyncThunk('vms/fetchSnapshot', () =>
+  loadJson<{ items: Vm[]; seq: number }>('/api/vms'),
+);
 
 const STRUCTURAL_FIELDS: ReadonlyArray<keyof Vm> = ['name', 'cluster', 'host', 'ipAddress', 'os', 'status'];
 

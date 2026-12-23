@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { eventsReceived } from '../realtime/events';
 import type { Task } from '../types';
-import { runVmAction, tasksReducer } from './tasksSlice';
+import { fetchTasks, runVmAction, tasksReducer } from './tasksSlice';
 
 const task = (overrides: Partial<Task> = {}): Task => ({
   id: 'task-1',
@@ -67,5 +67,38 @@ describe('tasksSlice: action request vs. socket events', () => {
 
     expect(state.requestedVmIds).toEqual({});
     expect(state.actionError).toBe('Network error');
+  });
+});
+
+describe('tasksSlice: snapshot and event stream', () => {
+  const taskEvent = (seq: number, payload: Task) => eventsReceived([{ type: 'task.updated', seq, payload }]);
+
+  it('drops running tasks that finished while the client was disconnected', () => {
+    let state = tasksReducer(undefined, taskEvent(1, task({ id: 'task-1' })));
+    state = tasksReducer(state, fetchTasks.pending('r1', undefined));
+    state = tasksReducer(state, fetchTasks.fulfilled({ items: [task({ id: 'task-2' })], seq: 50 }, 'r1', undefined));
+
+    expect(state.ids).toEqual(['task-2']);
+  });
+
+  it('replays only the events that are newer than the snapshot', () => {
+    let state = tasksReducer(undefined, fetchTasks.pending('r1', undefined));
+    state = tasksReducer(state, taskEvent(9, task({ id: 'task-1', progress: 10 })));
+    state = tasksReducer(state, taskEvent(11, task({ id: 'task-2', progress: 100, status: 'succeeded' })));
+
+    const items = [task({ id: 'task-1', progress: 30 }), task({ id: 'task-2', progress: 80 })];
+    state = tasksReducer(state, fetchTasks.fulfilled({ items, seq: 10 }, 'r1', undefined));
+
+    expect(state.entities['task-1'].progress).toBe(30);
+    expect(state.entities['task-2'].status).toBe('succeeded');
+    expect(state.pendingEvents).toEqual([]);
+  });
+
+  it('ignores a response from an outdated request', () => {
+    let state = tasksReducer(undefined, fetchTasks.pending('r1', undefined));
+    state = tasksReducer(state, fetchTasks.pending('r2', undefined));
+    state = tasksReducer(state, fetchTasks.fulfilled({ items: [task()], seq: 5 }, 'r1', undefined));
+
+    expect(state.ids).toEqual([]);
   });
 });

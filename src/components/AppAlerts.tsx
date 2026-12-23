@@ -1,6 +1,7 @@
 import './AppAlerts.css';
 
 import { useAppDispatch, useAppSelector } from '../store';
+import { resync } from '../store/resync';
 import { actionErrorDismissed } from '../store/tasksSlice';
 import { AlertIcon, ErrorIcon } from './Icons';
 
@@ -8,6 +9,7 @@ export function AppAlerts() {
   const dispatch = useAppDispatch();
   const connection = useAppSelector((state) => state.connection.status);
   const hasData = useAppSelector((state) => state.vms.ids.length > 0);
+  const loadError = useAppSelector((state) => (state.vms.loadStatus === 'failed' ? state.vms.error : null));
   const actionError = useAppSelector((state) => state.tasks.actionError);
 
   return (
@@ -16,6 +18,18 @@ export function AppAlerts() {
         <div className="app-alert app-alert--warning" role="alert">
           <AlertIcon />
           <span>Connection to the server was lost. The inventory may be out of date. Reconnecting…</span>
+        </div>
+      )}
+      {connection === 'open' && loadError && (
+        <div className="app-alert app-alert--danger" role="alert">
+          <ErrorIcon />
+          <span>
+            {hasData ? 'Could not refresh the inventory, it may be out of date' : 'Could not load the inventory'}:{' '}
+            {loadError}
+          </span>
+          <button type="button" className="link-button" onClick={() => dispatch(resync('manual'))}>
+            Retry
+          </button>
         </div>
       )}
       {actionError && (

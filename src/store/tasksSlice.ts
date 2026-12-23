@@ -1,7 +1,7 @@
 import { createAsyncThunk, createEntityAdapter, createSlice } from '@reduxjs/toolkit';
 
-import { transport } from '../api/transport';
-import { eventsReceived } from '../realtime/events';
+import { loadJson, requestJson } from '../api/requestJson';
+import { eventsReceived, type TaskUpdatedEvent } from '../realtime/events';
 import type { Task, VmAction } from '../types';
 import type { RootState } from './index';
 
@@ -14,6 +14,8 @@ const tasksAdapter = createEntityAdapter<Task>({
 const initialState = tasksAdapter.getInitialState({
   requestedVmIds: {} as Record<string, true>,
   actionError: null as string | null,
+  snapshotRequestId: null as string | null,
+  pendingEvents: [] as TaskUpdatedEvent[],
 });
 
 type TasksState = typeof initialState;
@@ -25,23 +27,15 @@ interface ActionResponse {
 
 export const runVmAction = createAsyncThunk(
   'tasks/runVmAction',
-  async ({ vmIds, action }: { vmIds: string[]; action: VmAction }) => {
-    const response = await transport.fetch('/api/actions', {
+  ({ vmIds, action }: { vmIds: string[]; action: VmAction }) =>
+    requestJson<ActionResponse>('/api/actions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ vmIds, action }),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error ?? `HTTP ${response.status}`);
-    return body as ActionResponse;
-  },
+    }),
 );
 
-export const fetchTasks = createAsyncThunk('tasks/fetch', async () => {
-  const response = await transport.fetch('/api/tasks');
-  if (!response.ok) throw new Error(`Tasks request failed: HTTP ${response.status}`);
-  return ((await response.json()) as { items: Task[] }).items;
-});
+export const fetchTasks = createAsyncThunk('tasks/fetch', () => loadJson<{ items: Task[]; seq: number }>('/api/tasks'));
 
 function pruneFinished(state: TasksState) {
   const overflow = state.ids.length - TASKS_LIMIT;
@@ -87,18 +81,35 @@ const tasksSlice = createSlice({
         clearRequested(state, action.meta.arg.vmIds);
         state.actionError = action.error.message ?? 'Action failed';
       })
+      .addCase(fetchTasks.pending, (state, action) => {
+        state.snapshotRequestId = action.meta.requestId;
+        state.pendingEvents = [];
+      })
       .addCase(fetchTasks.fulfilled, (state, action) => {
-        tasksAdapter.upsertMany(state, action.payload);
+        if (action.meta.requestId !== state.snapshotRequestId) return;
+
+        const { items, seq } = action.payload;
+        const newer = state.pendingEvents.filter((event) => event.seq > seq).map((event) => event.payload);
+        tasksAdapter.setAll(state, items);
+        tasksAdapter.upsertMany(state, newer);
+        state.snapshotRequestId = null;
+        state.pendingEvents = [];
         pruneFinished(state);
       })
+      .addCase(fetchTasks.rejected, (state, action) => {
+        if (action.meta.requestId !== state.snapshotRequestId) return;
+        state.snapshotRequestId = null;
+        state.pendingEvents = [];
+      })
       .addCase(eventsReceived, (state, action) => {
-        const tasks: Task[] = [];
-        for (const event of action.payload) {
-          if (event.type === 'task.updated') tasks.push(event.payload);
-        }
-        if (tasks.length === 0) return;
+        const events = action.payload.filter((event) => event.type === 'task.updated');
+        if (events.length === 0) return;
 
-        tasksAdapter.upsertMany(state, tasks);
+        if (state.snapshotRequestId !== null) state.pendingEvents.push(...events);
+        tasksAdapter.upsertMany(
+          state,
+          events.map((event) => event.payload),
+        );
         pruneFinished(state);
       });
   },

@@ -20,7 +20,8 @@ export function isRealtimeEvent(data: unknown): data is RealtimeEvent {
   if (typeof data !== 'object' || data === null) return false;
 
   const { type, seq, payload } = data as Record<string, unknown>;
-  return (type === 'vm.updated' || type === 'task.updated') && typeof seq === 'number' && typeof payload === 'object';
+  const knownType = type === 'vm.updated' || type === 'task.updated';
+  return knownType && typeof seq === 'number' && typeof payload === 'object' && payload !== null;
 }
 
 export function getEventKey(event: RealtimeEvent) {
