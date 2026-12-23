@@ -6,6 +6,7 @@ import { canRunAction, VM_ACTIONS } from './vmActions';
 export interface VmMenuOptions {
   targets: Vm[];
   requestedVmIds: Record<string, true>;
+  readOnly: boolean;
   canShowNode: boolean;
   onAction: (action: VmAction) => void;
   onCopy: (text: string) => void;
@@ -15,6 +16,7 @@ export interface VmMenuOptions {
 export function buildVmMenuItems({
   targets,
   requestedVmIds,
+  readOnly,
   canShowNode,
   onAction,
   onCopy,
@@ -23,25 +25,30 @@ export function buildVmMenuItems({
   const single = targets.length === 1 ? targets[0] : null;
   const count = formatCount(targets.length);
 
-  const items: MenuItem[] = VM_ACTIONS.map(({ action, label, icon }) => ({
-    id: action,
-    label: single ? label : `${label} (${count})`,
-    icon,
-    disabled: !canRunAction(targets, requestedVmIds, action),
-    onSelect: () => onAction(action),
-  }));
+  const addresses = targets.flatMap((vm) => vm.ipAddress ?? []);
+
+  const items: MenuItem[] = readOnly
+    ? []
+    : VM_ACTIONS.map(({ action, label, icon }) => ({
+        id: action,
+        label: single ? label : `${label} (${count})`,
+        icon,
+        disabled: !canRunAction(targets, requestedVmIds, action),
+        onSelect: () => onAction(action),
+      }));
 
   items.push(
     {
       id: 'copy-name',
       label: single ? 'Copy name' : `Copy ${count} names`,
-      separatorBefore: true,
+      separatorBefore: !readOnly,
       onSelect: () => onCopy(targets.map((vm) => vm.name).join('\n')),
     },
     {
       id: 'copy-ip',
-      label: single ? 'Copy IP address' : `Copy ${count} IP addresses`,
-      onSelect: () => onCopy(targets.map((vm) => vm.ipAddress).join('\n')),
+      label: single ? 'Copy IP address' : `Copy ${formatCount(addresses.length)} IP addresses`,
+      disabled: addresses.length === 0,
+      onSelect: () => onCopy(addresses.join('\n')),
     },
   );
 

@@ -11,6 +11,7 @@ export const STATE_FILTERS = [
   'stopped',
   'paused',
   'error',
+  'unknown',
 ] as const satisfies readonly StateFilterValue[];
 export type StateFilter = (typeof STATE_FILTERS)[number];
 

@@ -44,6 +44,7 @@ export function StatusBar({ batching, onBatchingChange }: StatusBarProps) {
   const rates = useRates();
   const status = useAppSelector((state) => state.connection.status);
   const reconnects = useAppSelector((state) => state.connection.reconnects);
+  const simulation = useAppSelector((state) => state.vms.backend?.simulation ?? false);
   const gapResyncs = useAppSelector((state) => state.connection.gapResyncs);
 
   const simulate = (failure: 'drop-connections' | 'stall-connections' | 'drop-events') => {
@@ -85,18 +86,20 @@ export function StatusBar({ batching, onBatchingChange }: StatusBarProps) {
           <input type="checkbox" checked={batching} onChange={(event) => onBatchingChange(event.target.checked)} />
           Batch events per frame
         </label>
-        <span className="statusbar__simulate">
-          Simulate:
-          <button type="button" className="link-button" onClick={() => simulate('drop-connections')}>
-            disconnect
-          </button>
-          <button type="button" className="link-button" onClick={() => simulate('stall-connections')}>
-            stalled connection
-          </button>
-          <button type="button" className="link-button" onClick={() => simulate('drop-events')}>
-            lost events
-          </button>
-        </span>
+        {simulation && (
+          <span className="statusbar__simulate">
+            Simulate:
+            <button type="button" className="link-button" onClick={() => simulate('drop-connections')}>
+              disconnect
+            </button>
+            <button type="button" className="link-button" onClick={() => simulate('stall-connections')}>
+              stalled connection
+            </button>
+            <button type="button" className="link-button" onClick={() => simulate('drop-events')}>
+              lost events
+            </button>
+          </span>
+        )}
       </div>
     </footer>
   );

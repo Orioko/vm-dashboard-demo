@@ -1,7 +1,7 @@
 import './VmState.css';
 
 import { TRANSITIONAL_STATUSES, type VmStatus } from '../types';
-import { ErrorIcon, PauseIcon, PlayIcon, SpinnerIcon, StopIcon } from './Icons';
+import { AlertIcon, ErrorIcon, PauseIcon, PlayIcon, SpinnerIcon, StopIcon } from './Icons';
 
 const STATE_LABELS: Record<VmStatus, string> = {
   running: 'Powered on',
@@ -11,6 +11,7 @@ const STATE_LABELS: Record<VmStatus, string> = {
   stopping: 'Shutting down…',
   rebooting: 'Restarting…',
   error: 'Error',
+  unknown: 'Unknown',
 };
 
 export function VmState({ status, requested }: { status: VmStatus; requested: boolean }) {
@@ -23,6 +24,7 @@ export function VmState({ status, requested }: { status: VmStatus; requested: bo
       {tone === 'running' && <PlayIcon />}
       {tone === 'stopped' && <StopIcon />}
       {tone === 'paused' && <PauseIcon />}
+      {tone === 'unknown' && <AlertIcon />}
       {tone === 'error' && <ErrorIcon />}
       {requested ? 'Queued…' : STATE_LABELS[status]}
     </span>

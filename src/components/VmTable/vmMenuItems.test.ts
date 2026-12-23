@@ -21,6 +21,7 @@ const build = (overrides: Partial<VmMenuOptions>) =>
   buildVmMenuItems({
     targets: [],
     requestedVmIds: {},
+    readOnly: false,
     canShowNode: true,
     onAction: vi.fn(),
     onCopy: vi.fn(),
@@ -51,6 +52,15 @@ describe('buildVmMenuItems', () => {
     const items = byId(build({ targets: [vm('1', 'stopped')], requestedVmIds: { '1': true } }));
 
     expect(items.start.disabled).toBe(true);
+  });
+
+  it('leaves only harmless items on a read-only connection', () => {
+    const target = { ...vm('1', 'running'), ipAddress: null };
+    const items = build({ targets: [target], readOnly: true });
+
+    expect(items.map((item) => item.id)).toEqual(['copy-name', 'copy-ip', 'show-node']);
+    expect(items[0].separatorBefore).toBe(false);
+    expect(items[1].disabled).toBe(true);
   });
 
   it('copies names one per line', () => {

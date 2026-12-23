@@ -20,7 +20,7 @@ interface VmRowProps {
   onOpenMenu: (id: string, x: number, y: number) => void;
 }
 
-const formatMemory = (mb: number) => `of ${mb / 1024} GB`;
+const formatMemory = (mb: number) => `of ${Number((mb / 1024).toFixed(1))} GB`;
 
 export const VmRow = memo(function VmRow({
   id,
@@ -83,10 +83,10 @@ export const VmRow = memo(function VmRow({
         {vm.host}
       </div>
       <div role="gridcell" className="grid__cell grid__cell--mono">
-        {vm.ipAddress}
+        {vm.ipAddress ?? '—'}
       </div>
       <div role="gridcell" className="grid__cell grid__cell--muted">
-        {vm.os}
+        {vm.os ?? '—'}
       </div>
       <div role="gridcell" className="grid__cell">
         <UsageBar value={vm.cpuUsage} label={`CPU usage of ${vm.name}`} />

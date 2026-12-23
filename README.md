@@ -27,6 +27,7 @@ It models the management consoles of virtualization and VDI platforms: the data 
 | A snapshot request that fails | Retried automatically; if it still fails, an alert says the inventory may be out of date and offers a retry | [`requestJson.ts`](src/api/requestJson.ts), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
 | Keyboard, mouse and context menus | Roving focus that follows the VM, not the row position, when a live sort reorders the list: arrows, Page Up/Down, Home/End, Space to select, Shift+arrows to extend, Ctrl+A, Ctrl+click and Shift+click, Shift+F10 or the Menu key for the context menu. Key handling is a pure function from a key press to a command | [`gridNavigation.ts`](src/components/VmTable/gridNavigation.ts), [`useGridFocus.ts`](src/components/VmTable/useGridFocus.ts), [`ContextMenu.tsx`](src/components/ContextMenu.tsx) |
 | A demo that needs a backend | The mock API knows nothing about HTTP or sockets. A Node adapter serves it over `http` and `ws`; a Web Worker adapter serves the same code to the static build through `fetch`- and `WebSocket`-shaped objects, so the app has no demo branches | [`mockApi.js`](server/mockApi.js), [`transport.ts`](src/api/transport.ts), [`workerTransport.ts`](src/demo/workerTransport.ts) |
+| A data source that goes away while the socket is fine | The server keeps the last inventory and reports the source as unreachable; the UI says how old the data is. Guests of an offline node are "Unknown", not "Powered off" | [`proxmoxApi.js`](server/proxmox/proxmoxApi.js), [`AppAlerts.tsx`](src/components/AppAlerts.tsx) |
 | Testing real-time code | `mock-socket` with fake timers for reconnect and heartbeat logic; reducer tests for the snapshot/stream and task races; unit tests for keyboard commands, filters and menu rules | `*.test.ts` |
 
 The status bar at the bottom shows events, store updates and row renders per second. Toggle **Batch events per frame** to compare: without batching every event becomes a store update; with it there is at most one per frame, however many events arrive. Thanks to per-row subscriptions the page stays responsive either way.
@@ -40,6 +41,40 @@ The **Simulate** links in the status bar break things on purpose:
 ## Interface
 
 The layout follows the conventions of virtualization management consoles, so it feels familiar to the people who use them every day: an inventory tree (clusters and nodes with VM counts and error markers), a dense data grid with a selection toolbar (Power on / Shut down / Restart) and a right-click menu instead of per-row buttons, VM states as icon plus label, a collapsible **Recent tasks** panel, and full-width application alerts. Light and dark themes follow the system setting.
+
+## Connect to Proxmox VE (read-only)
+
+The server can read a real Proxmox VE cluster instead of the simulation. It polls the Proxmox API, compares the result with the previous one and streams the differences through the same event protocol. Nothing can be changed through this connection: the server only sends `GET` requests, and the action buttons are hidden.
+
+1. Create a user and an API token with the `PVEAuditor` role on `/`. With privilege separation enabled, the token needs its own permission entry.
+2. Copy `.env.example` to `.env` and fill in the URL and the token.
+3. Start the dashboard and open http://localhost:4000:
+
+```bash
+docker compose up --build
+```
+
+Or without Docker:
+
+```bash
+npm install
+npm run build
+node --env-file=.env server/index.js
+```
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PROXMOX_URL` | | Address of any node, for example `https://pve.example.com:8006`. Without it the server runs the simulation |
+| `PROXMOX_TOKEN_ID` | | `user@realm!token` |
+| `PROXMOX_TOKEN_SECRET` | | Secret of the token; `PROXMOX_TOKEN_SECRET_FILE` reads it from a file |
+| `PROXMOX_CA_FILE` | | CA certificate for a self-signed installation (`/etc/pve/pve-root-ca.pem` on a node) |
+| `PROXMOX_INSECURE_TLS` | | `1` turns off certificate verification. Prefer `PROXMOX_CA_FILE` |
+| `PROXMOX_POLL_INTERVAL_MS` | `5000` | Pause between polls |
+| `HOST` | `127.0.0.1` | Address to listen on |
+
+**There is no login yet.** Anyone who can open the page sees the inventory, so the server listens on localhost only. Do not expose it to a network without an authenticating reverse proxy.
+
+Limitations: IP addresses of virtual machines need the QEMU guest agent and the `VM.GuestAgent.Audit` privilege; a VM paused in memory is shown as powered on, because the cluster overview does not report it.
 
 ## Run it
 
@@ -73,10 +108,12 @@ Other scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format`
 
 ```
 mock API (server/mockApi.js), served by Node (http + ws) or by a Web Worker in the demo build
-  ├─ GET  /api/vms            snapshot { items, seq }
+  ├─ GET  /api/vms            snapshot { items, seq, backend, source }
   ├─ GET  /api/tasks          active and recent tasks
   ├─ POST /api/actions        { action, vmIds } → tasks
-  └─ WS   /ws                 { type, seq, payload } events: vm.updated, task.updated
+  └─ WS   /ws                 { type, seq, payload } events: vm.created, vm.updated, vm.deleted, task.updated, source.updated
+
+Proxmox backend (server/proxmox), same interface: poll ──► map ──► diff ──► events
 
 browser
   socketClient ──► eventBuffer (per frame, coalesced) ──► one Redux action per flush
