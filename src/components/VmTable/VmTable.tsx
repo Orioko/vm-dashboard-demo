@@ -15,17 +15,18 @@ import { copyToClipboard } from '../../clipboard';
 import { useLatest } from '../../hooks/useLatest';
 import type { HistoryMode } from '../../hooks/useViewState';
 import { useVmList } from '../../hooks/useVmList';
-import { useAppDispatch, useAppSelector, useAppStore } from '../../store';
-import { selectReadOnly } from '../../store/permissions';
-import { runVmAction } from '../../store/tasksSlice';
-import type { Vm, VmAction } from '../../types';
+import { useAppSelector, useAppStore } from '../../store';
+import { selectMaxVmsPerAction, selectReadOnly } from '../../store/permissions';
+import type { Vm } from '../../types';
 import { SORTABLE_COLUMNS, type SortableColumn, type ViewState } from '../../viewState';
 import { ContextMenu, type MenuItem } from '../ContextMenu';
+import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { GridFooter } from './GridFooter';
 import { getGridCommand, getPageSize, includeIndex } from './gridNavigation';
 import { GridHeader } from './GridHeader';
 import { useGridFocus } from './useGridFocus';
 import { useRowSelection } from './useRowSelection';
+import { useVmActions } from './useVmActions';
 import { canRunAction } from './vmActions';
 import { filterVms, matchesScope, scopeTitle } from './vmFilters';
 import { buildVmMenuItems } from './vmMenuItems';
@@ -70,10 +71,11 @@ interface VmTableProps {
 }
 
 export function VmTable({ view, onViewChange }: VmTableProps) {
-  const dispatch = useAppDispatch();
   const store = useAppStore();
   const requestedVmIds = useAppSelector((state) => state.tasks.requestedVmIds);
   const readOnly = useAppSelector(selectReadOnly);
+  const maxVmsPerAction = useAppSelector(selectMaxVmsPerAction);
+  const { requestAction, pendingPlan, confirm, cancel } = useVmActions();
   const loadStatus = useAppSelector((state) => state.vms.loadStatus);
   const sourceReady = useAppSelector((state) => state.vms.source?.status === 'ok');
   const loadError = useAppSelector((state) => state.vms.error);
@@ -129,11 +131,6 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const selectedIds = useMemo(() => selectedVms.map((vm) => vm.id), [selectedVms]);
   const allVisibleSelected = rows.length > 0 && selectedIds.length === rows.length;
 
-  const runAction = useCallback(
-    (vmIds: string[], action: VmAction) => dispatch(runVmAction({ vmIds, action })),
-    [dispatch],
-  );
-
   const latestRows = useLatest(rows);
   const onRowClick = useCallback(
     (id: string, { shiftKey, ctrlKey, metaKey }: RowClickModifiers) => {
@@ -144,7 +141,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
     [latestRows, selectOnly, selectRange, toggle],
   );
 
-  const menuContext = useLatest({ selectedIds, requestedVmIds, scope, readOnly });
+  const menuContext = useLatest({ selectedIds, requestedVmIds, scope, readOnly, maxVmsPerAction });
 
   const openMenu = useCallback(
     (id: string, x: number, y: number) => {
@@ -157,15 +154,16 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
         targets: targetIds.map((targetId) => entities[targetId]).filter(Boolean),
         requestedVmIds: requested,
         readOnly: menuContext.current.readOnly,
+        maxVmsPerAction: menuContext.current.maxVmsPerAction,
         canShowNode: currentScope.kind !== 'node',
-        onAction: (action) => runAction(targetIds, action),
+        onAction: (action) => requestAction(targetIds, action),
         onCopy: copyToClipboard,
         onShowNode: (vm) => onViewChange({ scope: { kind: 'node', cluster: vm.cluster, name: vm.host } }, 'push'),
       });
 
       setMenu({ x, y, items });
     },
-    [menuContext, onViewChange, runAction, selectOnly, store],
+    [menuContext, onViewChange, requestAction, selectOnly, store],
   );
 
   const closeMenu = useCallback(
@@ -223,10 +221,10 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
 
       <VmToolbar
         readOnly={readOnly}
-        isActionAvailable={(action) => canRunAction(selectedVms, requestedVmIds, action)}
+        isActionAvailable={(action) => canRunAction(selectedVms, requestedVmIds, action, maxVmsPerAction)}
         stateFilter={stateFilter}
         query={view.query}
-        onAction={(action) => runAction(selectedIds, action)}
+        onAction={(action) => requestAction(selectedIds, action)}
         onStateFilterChange={(value) => onViewChange({ stateFilter: value })}
         onQueryChange={(query) => onViewChange({ query })}
       />
@@ -279,9 +277,12 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
         selectedCount={selectedIds.length}
         shownCount={rows.length}
         totalCount={scoped.length}
+        actionLimit={readOnly ? null : maxVmsPerAction}
         liveOrder={liveOrder}
         onClearSelection={clear}
       />
+
+      {pendingPlan && <ConfirmActionDialog plan={pendingPlan} onConfirm={confirm} onCancel={cancel} />}
 
       {menu && (
         <ContextMenu label="Virtual machine actions" x={menu.x} y={menu.y} items={menu.items} onClose={closeMenu} />

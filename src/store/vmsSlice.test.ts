@@ -24,7 +24,7 @@ const cpuEvent = (seq: number, id: string, cpuUsage: number): RealtimeEvent => (
   payload: { id, changes: { cpuUsage } },
 });
 
-const backend = { name: 'Lab', readOnly: true, simulation: false };
+const backend = { name: 'Lab', readOnly: true, simulation: false, maxVmsPerAction: 100 };
 const source = { status: 'ok' as const, error: null, lastSuccessAt: 0 };
 
 const snapshotLoaded = (requestId: string, items: Vm[], seq: number) =>

@@ -1,15 +1,22 @@
 import { formatCount } from '../../format';
-import { MAX_VMS_PER_ACTION } from './vmActions';
 
 interface GridFooterProps {
   selectedCount: number;
   shownCount: number;
   totalCount: number;
+  actionLimit: number | null;
   liveOrder: boolean;
   onClearSelection: () => void;
 }
 
-export function GridFooter({ selectedCount, shownCount, totalCount, liveOrder, onClearSelection }: GridFooterProps) {
+export function GridFooter({
+  selectedCount,
+  shownCount,
+  totalCount,
+  actionLimit,
+  liveOrder,
+  onClearSelection,
+}: GridFooterProps) {
   return (
     <div className="grid-footer">
       <span>
@@ -19,9 +26,9 @@ export function GridFooter({ selectedCount, shownCount, totalCount, liveOrder, o
             <button type="button" className="link-button" onClick={onClearSelection}>
               Clear selection
             </button>
-            {selectedCount > MAX_VMS_PER_ACTION && (
+            {actionLimit !== null && selectedCount > actionLimit && (
               <span className="grid-footer__warning">
-                Actions are limited to {formatCount(MAX_VMS_PER_ACTION)} VMs at a time
+                Actions are limited to {formatCount(actionLimit)} VMs at a time
               </span>
             )}
           </>

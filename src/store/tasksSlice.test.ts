@@ -9,6 +9,7 @@ const task = (overrides: Partial<Task> = {}): Task => ({
   vmId: 'vm-1',
   vmName: 'web-00001',
   action: 'start',
+  initiator: null,
   status: 'running',
   progress: 0,
   error: null,

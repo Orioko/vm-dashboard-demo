@@ -7,6 +7,7 @@ export interface VmMenuOptions {
   targets: Vm[];
   requestedVmIds: Record<string, true>;
   readOnly: boolean;
+  maxVmsPerAction: number;
   canShowNode: boolean;
   onAction: (action: VmAction) => void;
   onCopy: (text: string) => void;
@@ -17,6 +18,7 @@ export function buildVmMenuItems({
   targets,
   requestedVmIds,
   readOnly,
+  maxVmsPerAction,
   canShowNode,
   onAction,
   onCopy,
@@ -33,7 +35,7 @@ export function buildVmMenuItems({
         id: action,
         label: single ? label : `${label} (${count})`,
         icon,
-        disabled: !canRunAction(targets, requestedVmIds, action),
+        disabled: !canRunAction(targets, requestedVmIds, action, maxVmsPerAction),
         onSelect: () => onAction(action),
       }));
 
