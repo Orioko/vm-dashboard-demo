@@ -1,6 +1,9 @@
 import { guestOsName } from './mapping.js';
 
 const REFRESH_MS = 5 * 60_000;
+// A guest that has just booted may not have an address yet.
+const BOOT_WINDOW_S = 5 * 60;
+const BOOT_RETRY_MS = 10_000;
 const CONCURRENCY = 4;
 
 const isUsableAddress = (address) => address && !address.startsWith('127.') && !address.startsWith('169.254.');
@@ -50,9 +53,12 @@ export function createGuestDetails(client, now = Date.now) {
     });
   }
 
-  function needsRefresh({ id, status }) {
+  function needsRefresh({ id, status, uptime = 0 }) {
     const details = cache.get(id);
-    return !details || details.status !== status || now() - details.loadedAt > REFRESH_MS;
+    if (!details || details.status !== status) return true;
+
+    const awaitingAddress = status === 'running' && !details.ipAddress && uptime < BOOT_WINDOW_S;
+    return now() - details.loadedAt > (awaitingAddress ? BOOT_RETRY_MS : REFRESH_MS);
   }
 
   async function refresh(guests) {
