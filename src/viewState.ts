@@ -20,6 +20,7 @@ export interface ViewState {
   sort: { id: SortableColumn; desc: boolean };
   stateFilter: StateFilter;
   query: string;
+  vmId: string | null;
 }
 
 export const DEFAULT_VIEW: ViewState = {
@@ -27,9 +28,11 @@ export const DEFAULT_VIEW: ViewState = {
   sort: { id: 'name', desc: false },
   stateFilter: 'all',
   query: '',
+  vmId: null,
 };
 
 const NAME_PATTERN = /^[\w.-]+$/;
+const VM_ID_PATTERN = /^[\w-]+(?:\/[\w-]+)?$/;
 
 const isOneOf = <T extends string>(list: readonly T[], value: string | null): value is T =>
   value !== null && (list as readonly string[]).includes(value);
@@ -61,12 +64,14 @@ function parseSort(value: string | null): ViewState['sort'] {
 export function parseViewState(search: string): ViewState {
   const params = new URLSearchParams(search);
   const state = params.get('state');
+  const vmId = params.get('vm');
 
   return {
     scope: parseScope(params.get('scope')),
     sort: parseSort(params.get('sort')),
     stateFilter: isOneOf(STATE_FILTERS, state) ? state : DEFAULT_VIEW.stateFilter,
     query: params.get('q')?.slice(0, 100) ?? '',
+    vmId: vmId !== null && VM_ID_PATTERN.test(vmId) ? vmId : null,
   };
 }
 
@@ -80,6 +85,7 @@ export function serializeViewState(view: ViewState): string {
   }
   if (view.stateFilter !== DEFAULT_VIEW.stateFilter) params.set('state', view.stateFilter);
   if (view.query) params.set('q', view.query);
+  if (view.vmId) params.set('vm', view.vmId);
 
   const search = params.toString();
   return search ? `?${search}` : '';

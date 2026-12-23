@@ -25,6 +25,8 @@
   --meter: #4f8bb5;
   --meter-high: #c0281b;
   --track: #e2e2e2;
+  --series-1: #0b6ea8;
+  --series-2: #c2570c;
   --icon-contrast: #ffffff;
 
   --grid-columns: 36px minmax(150px, 1.2fr) 140px 84px 116px minmax(170px, 1fr) 130px 200px;
@@ -72,6 +74,8 @@
     --meter: #5f9fcc;
     --meter-high: #f2705f;
     --track: #33404b;
+    --series-1: #3f95c9;
+    --series-2: #d9743a;
     --icon-contrast: #1c2228;
 
     color-scheme: dark;

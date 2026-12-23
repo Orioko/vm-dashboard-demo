@@ -18,6 +18,7 @@ interface VmRowProps {
   onRowClick: (id: string, modifiers: RowClickModifiers) => void;
   onFocusRow: (id: string, index: number) => void;
   onOpenMenu: (id: string, x: number, y: number) => void;
+  onOpenVm: (id: string) => void;
 }
 
 const formatMemory = (mb: number) => `of ${Number((mb / 1024).toFixed(1))} GB`;
@@ -33,6 +34,7 @@ export const VmRow = memo(function VmRow({
   onRowClick,
   onFocusRow,
   onOpenMenu,
+  onOpenVm,
 }: VmRowProps) {
   const vm = useAppSelector((state) => state.vms.entities[id]);
 
@@ -57,6 +59,7 @@ export const VmRow = memo(function VmRow({
         event.currentTarget.focus({ preventScroll: true });
       }}
       onClick={(event) => onRowClick(id, event)}
+      onDoubleClick={() => onOpenVm(id)}
       onFocus={() => onFocusRow(id, index)}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -70,11 +73,22 @@ export const VmRow = memo(function VmRow({
           checked={selected}
           aria-label={`Select ${vm.name}`}
           onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => event.stopPropagation()}
           onChange={() => onToggle(id)}
         />
       </div>
       <div role="gridcell" className="grid__cell grid__cell--name">
-        {vm.name}
+        <button
+          type="button"
+          tabIndex={-1}
+          className="grid__open"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenVm(id);
+          }}
+        >
+          {vm.name}
+        </button>
       </div>
       <div role="gridcell" className="grid__cell">
         <VmState status={vm.status} requested={requested} />

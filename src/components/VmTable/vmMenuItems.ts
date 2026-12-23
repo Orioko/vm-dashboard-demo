@@ -10,6 +10,7 @@ export interface VmMenuOptions {
   maxVmsPerAction: number;
   canShowNode: boolean;
   onAction: (action: VmAction) => void;
+  onOpen: (vm: Vm) => void;
   onCopy: (text: string) => void;
   onShowNode: (vm: Vm) => void;
 }
@@ -21,6 +22,7 @@ export function buildVmMenuItems({
   maxVmsPerAction,
   canShowNode,
   onAction,
+  onOpen,
   onCopy,
   onShowNode,
 }: VmMenuOptions): MenuItem[] {
@@ -39,11 +41,20 @@ export function buildVmMenuItems({
         onSelect: () => onAction(action),
       }));
 
+  if (single) {
+    items.push({
+      id: 'open',
+      label: 'Open details',
+      separatorBefore: !readOnly,
+      onSelect: () => onOpen(single),
+    });
+  }
+
   items.push(
     {
       id: 'copy-name',
       label: single ? 'Copy name' : `Copy ${count} names`,
-      separatorBefore: !readOnly,
+      separatorBefore: single !== null || !readOnly,
       onSelect: () => onCopy(targets.map((vm) => vm.name).join('\n')),
     },
     {

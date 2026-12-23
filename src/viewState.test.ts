@@ -14,10 +14,11 @@ describe('view state in the URL', () => {
       sort: { id: 'cpuUsage', desc: true },
       stateFilter: 'running',
       query: 'web 10.10',
+      vmId: 'qemu/100',
     };
 
     const search = serializeViewState(view);
-    expect(search).toBe('?scope=cluster-a%2Fnode-05&sort=-cpuUsage&state=running&q=web+10.10');
+    expect(search).toBe('?scope=cluster-a%2Fnode-05&sort=-cpuUsage&state=running&q=web+10.10&vm=qemu%2F100');
     expect(parseViewState(search)).toEqual(view);
   });
 
@@ -35,6 +36,10 @@ describe('view state in the URL', () => {
 
   it('rejects scope names with unexpected characters', () => {
     expect(parseViewState('?scope=%3Cscript%3E').scope).toEqual(DEFAULT_VIEW.scope);
+  });
+
+  it('ignores a malformed machine id', () => {
+    expect(parseViewState('?vm=../../etc').vmId).toBeNull();
   });
 
   it('caps the search query length', () => {
