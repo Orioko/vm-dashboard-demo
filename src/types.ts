@@ -12,8 +12,12 @@ export interface Vm {
   cpuUsage: number;
   memoryMb: number;
   memoryUsage: number;
+  lastBackup: LastBackup;
   updatedAt: number;
 }
+
+// The time of the newest backup. `unknown` when some backups may be hidden from the API token.
+export type LastBackup = number | 'never' | 'unknown';
 
 export type VmAction = 'start' | 'stop' | 'reboot' | 'forceStop';
 
@@ -42,6 +46,8 @@ export interface VmDetails {
   description: string | null;
   disks: { name: string; storage: string | null; size: string | null }[];
   networks: { name: string; bridge: string | null; macAddress: string | null }[];
+  backups: { storage: string; createdAt: number; sizeBytes: number | null; protected: boolean }[] | null;
+  backupScheduled: boolean | null;
 }
 
 export type MetricsRange = 'hour' | 'day' | 'week';

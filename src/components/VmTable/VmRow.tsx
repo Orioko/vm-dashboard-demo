@@ -2,6 +2,7 @@ import { memo, type MouseEvent, useEffect } from 'react';
 
 import { metrics } from '../../metrics';
 import { useAppSelector } from '../../store';
+import { BackupAge } from '../BackupAge';
 import { TagList } from '../TagList';
 import { UsageBar } from '../UsageBar';
 import { VmState } from '../VmState';
@@ -115,6 +116,9 @@ export const VmRow = memo(function VmRow({
       </div>
       <div role="gridcell" className="grid__cell">
         <UsageBar value={vm.memoryUsage} label={`Memory usage of ${vm.name}`} detail={formatMemory(vm.memoryMb)} />
+      </div>
+      <div role="gridcell" className="grid__cell">
+        <BackupAge lastBackup={vm.lastBackup} />
       </div>
     </div>
   );

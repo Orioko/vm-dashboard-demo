@@ -15,6 +15,7 @@ const vm = (id: string, status: Vm['status']): Vm => ({
   cpuUsage: 0,
   memoryMb: 4096,
   memoryUsage: 0,
+  lastBackup: 'unknown',
   updatedAt: 0,
 });
 

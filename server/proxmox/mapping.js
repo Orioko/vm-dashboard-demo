@@ -39,7 +39,7 @@ function guestStatus({ status, lock }) {
   return 'unknown';
 }
 
-export function toVm(resource, { clusterName, details }) {
+export function toVm(resource, { clusterName, details, lastBackup = 'unknown' }) {
   const status = guestStatus(resource);
   const running = status === 'running';
 
@@ -55,6 +55,7 @@ export function toVm(resource, { clusterName, details }) {
     cpuUsage: running ? percent(resource.cpu ?? 0, 1) : 0,
     memoryMb: Math.round((resource.maxmem ?? 0) / BYTES_PER_MB),
     memoryUsage: running || status === 'paused' ? percent(resource.mem ?? 0, resource.maxmem ?? 0) : 0,
+    lastBackup,
   };
 }
 

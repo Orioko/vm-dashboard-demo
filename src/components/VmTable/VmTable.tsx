@@ -20,6 +20,7 @@ import { selectMaxVmsPerAction, selectReadOnly } from '../../store/permissions';
 import type { Vm } from '../../types';
 import { SORTABLE_COLUMNS, type SortableColumn, type ViewState } from '../../viewState';
 import { ContextMenu, type MenuItem } from '../ContextMenu';
+import { backupSortKey } from './backupFilter';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 import { GridFooter } from './GridFooter';
 import { getGridCommand, getPageSize, includeIndex } from './gridNavigation';
@@ -54,6 +55,13 @@ const columns: (ColumnDef<Vm> & { id: SortableColumn })[] = [
   },
   { id: 'cpuUsage', accessorKey: 'cpuUsage', header: 'CPU' },
   { id: 'memoryUsage', accessorKey: 'memoryUsage', header: 'Memory' },
+  {
+    id: 'lastBackup',
+    accessorFn: (vm) => backupSortKey(vm.lastBackup),
+    header: 'Last backup',
+    sortDescFirst: false,
+    sortUndefined: 'last',
+  },
 ];
 
 const isSortable = (id: string): id is SortableColumn => (SORTABLE_COLUMNS as readonly string[]).includes(id);
@@ -88,7 +96,7 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const sourceReady = useAppSelector((state) => state.vms.source?.status === 'ok');
   const loadError = useAppSelector((state) => state.vms.error);
 
-  const { scope, stateFilter, tag } = view;
+  const { scope, stateFilter, tag, backupFilter } = view;
   const deferredQuery = useDeferredValue(view.query);
   const { rowSelection, setRowSelection, toggle, selectOnly, selectRange, replace, add, clear } = useRowSelection();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -98,8 +106,8 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
   const vms = useVmList(liveOrder ? METRIC_SORT_REFRESH_MS : null);
   const scoped = useMemo(() => vms.filter((vm) => matchesScope(vm, scope)), [vms, scope]);
   const filtered = useMemo(
-    () => filterVms(scoped, { query: deferredQuery, stateFilter, tag }),
-    [scoped, deferredQuery, stateFilter, tag],
+    () => filterVms(scoped, { query: deferredQuery, stateFilter, tag, backupFilter }),
+    [scoped, deferredQuery, stateFilter, tag, backupFilter],
   );
   const tagOptions = useMemo(() => countTags(scoped, tag), [scoped, tag]);
 
@@ -245,10 +253,13 @@ export function VmTable({ view, onViewChange }: VmTableProps) {
         stateFilter={stateFilter}
         tag={tag}
         tagOptions={tagOptions}
+        backupFilter={backupFilter}
+        showBackupFilter={backupFilter !== 'all' || vms.some((vm) => vm.lastBackup !== 'unknown')}
         query={view.query}
         onAction={(action) => requestAction(selectedIds, action)}
         onStateFilterChange={(value) => onViewChange({ stateFilter: value })}
         onTagChange={(value) => onViewChange({ tag: value })}
+        onBackupFilterChange={(value) => onViewChange({ backupFilter: value })}
         onQueryChange={(query) => onViewChange({ query })}
       />
 

@@ -1,20 +1,22 @@
 import type { MetricsRange } from '../../types';
 
-const RATE_UNITS = ['B/s', 'KB/s', 'MB/s', 'GB/s', 'TB/s'];
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 const short = (value: number) => String(Number(value.toFixed(value < 10 ? 1 : 0)));
 
 export const formatPercent = (value: number) => `${short(value)}%`;
 
-export function formatRate(bytesPerSecond: number) {
-  let value = bytesPerSecond;
+export function formatBytes(bytes: number) {
+  let value = bytes;
   let unit = 0;
-  while (value >= 1024 && unit < RATE_UNITS.length - 1) {
+  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${short(value)} ${RATE_UNITS[unit]}`;
+  return `${short(value)} ${BYTE_UNITS[unit]}`;
 }
+
+export const formatRate = (bytesPerSecond: number) => `${formatBytes(bytesPerSecond)}/s`;
 
 export function formatTick(time: number, range: MetricsRange) {
   const options: Intl.DateTimeFormatOptions =

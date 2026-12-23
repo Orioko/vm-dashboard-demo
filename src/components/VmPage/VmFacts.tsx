@@ -4,6 +4,7 @@ import { useNow } from '../../hooks/useNow';
 import { useRemote } from '../../hooks/useRemote';
 import type { Vm, VmDetails } from '../../types';
 import { TagList } from '../TagList';
+import { VmBackups } from './VmBackups';
 import { formatCores, formatDateTime, formatMemory, formatUptime } from './format';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -72,6 +73,9 @@ export function VmFacts({ vm, vmPath, onTagSelect }: VmFactsProps) {
               {network.name}: {network.bridge ?? '—'} {network.macAddress}
             </span>
           ))}
+        </Fact>
+        <Fact label="Last backup">
+          <VmBackups lastBackup={vm.lastBackup} details={data} />
         </Fact>
         <Fact label="Starts with the node">{data ? (data.startOnBoot ? 'Yes' : 'No') : pending}</Fact>
         <Fact label="Tags">

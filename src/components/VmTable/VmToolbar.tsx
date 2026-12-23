@@ -1,5 +1,6 @@
 import type { VmAction } from '../../types';
-import { STATE_FILTERS, type StateFilter } from '../../viewState';
+import { BACKUP_FILTERS, type BackupFilter, STATE_FILTERS, type StateFilter } from '../../viewState';
+import { OLD_BACKUP_DAYS } from '../backupStatus';
 import type { TagOption } from './tagOptions';
 import { VM_ACTIONS } from './vmActions';
 
@@ -12,16 +13,25 @@ const STATE_FILTER_LABELS: Record<StateFilter, string> = {
   unknown: 'Unknown',
 };
 
+const BACKUP_FILTER_LABELS: Record<BackupFilter, string> = {
+  all: 'Any backup',
+  none: 'No backup',
+  old: `Older than ${OLD_BACKUP_DAYS} days`,
+};
+
 interface VmToolbarProps {
   readOnly: boolean;
   isActionAvailable: (action: VmAction) => boolean;
   stateFilter: StateFilter;
   tag: string | null;
   tagOptions: TagOption[];
+  backupFilter: BackupFilter;
+  showBackupFilter: boolean;
   query: string;
   onAction: (action: VmAction) => void;
   onStateFilterChange: (stateFilter: StateFilter) => void;
   onTagChange: (tag: string | null) => void;
+  onBackupFilterChange: (backupFilter: BackupFilter) => void;
   onQueryChange: (query: string) => void;
 }
 
@@ -31,10 +41,13 @@ export function VmToolbar({
   stateFilter,
   tag,
   tagOptions,
+  backupFilter,
+  showBackupFilter,
   query,
   onAction,
   onStateFilterChange,
   onTagChange,
+  onBackupFilterChange,
   onQueryChange,
 }: VmToolbarProps) {
   return (
@@ -79,6 +92,20 @@ export function VmToolbar({
             {tagOptions.map((option) => (
               <option key={option.tag} value={option.tag}>
                 {option.tag} ({option.count})
+              </option>
+            ))}
+          </select>
+        )}
+        {showBackupFilter && (
+          <select
+            className="field"
+            aria-label="Filter by backup"
+            value={backupFilter}
+            onChange={(event) => onBackupFilterChange(event.target.value as BackupFilter)}
+          >
+            {BACKUP_FILTERS.map((value) => (
+              <option key={value} value={value}>
+                {BACKUP_FILTER_LABELS[value]}
               </option>
             ))}
           </select>

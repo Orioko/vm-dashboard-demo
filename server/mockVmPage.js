@@ -12,6 +12,18 @@ function hash(text) {
   return (value ^ (value >>> 16)) >>> 0;
 }
 
+const GB = 1024 ** 3;
+
+function mockBackups({ lastBackup }, seed) {
+  if (typeof lastBackup !== 'number') return [];
+  return Array.from({ length: 5 }, (_, index) => ({
+    storage: 'backup-nfs',
+    createdAt: lastBackup - index * DAY_MS,
+    sizeBytes: Math.round((6 + (seed % 40) - index * 0.2) * GB),
+    protected: false,
+  }));
+}
+
 const hex = (value) => (value & 0xff).toString(16).padStart(2, '0').toUpperCase();
 
 export function mockVmDetails(vm, now = Date.now()) {
@@ -25,6 +37,8 @@ export function mockVmDetails(vm, now = Date.now()) {
     networks: [
       { name: 'net0', bridge: 'vmbr0', macAddress: `BC:24:11:${hex(seed)}:${hex(seed >> 8)}:${hex(seed >> 16)}` },
     ],
+    backups: mockBackups(vm, seed),
+    backupScheduled: vm.lastBackup !== 'never',
   };
 }
 
